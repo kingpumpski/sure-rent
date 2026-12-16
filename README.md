@@ -15,9 +15,10 @@ Open the local URL printed by Next.js. The application uses browser `localStorag
 
 - **Owner:** choose *Owner* on `/auth/sign-in`, submit a property from **List property**, then manage listings from `/dashboard`.
 - **Review officer:** choose *Review officer* on `/auth/sign-in`, record a review decision at `/review`. This changes demo data only.
+- **Account officer:** choose *Account officer* on `/auth/sign-in` to access period-scoped rental, lease, listing and tax-support reports. The finance role can view aggregated demo contract records, not payment or tax records.
 - **Tenant:** choose *Tenant* on `/auth/sign-in`, search and save vacant listings, request viewings, and review tenancy proposals.
 - **Tenancy:** the owner prepares a proposal for a registered tenant at `/agreements/new`; the tenant signs in separately to review, accept or decline. A proposal reserves the selected unit immediately. Signed agreements occupy it through the agreed term. After the term, the owner must record the end and physically confirm vacancy before the unit can be searched again.
-- **Reports and alerts:** `/notifications`, `/complaints`, and `/reports` provide account-scoped alerts, case status history, date filters, CSV export, and print/save-to-PDF.
+- **Reports and alerts:** `/notifications`, `/complaints`, and `/reports` provide account-scoped alerts, case status history, role-scoped date filters, CSV export, and report-only print/save-to-PDF. Tax support displays contracted rent only; sales display asking prices. Neither represents receipts, taxable income, completed sales or tax payable.
 
 The sign-in form accepts a local demo profile and checks only that a password is at least eight characters. **Passwords are never stored or verified. Do not enter real credentials or sensitive personal information.**
 

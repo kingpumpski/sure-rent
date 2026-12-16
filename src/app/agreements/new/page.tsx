@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileSignature, ShieldCheck } from "lucide-react";
+import { DatePicker } from "@/components/DatePicker";
 import { formatNumber, makeSureRentId, useSureRent, type Agreement } from "@/lib/store";
 
 function agreementTerms(owner: string, tenant: string, property: string, unit: string, rent: number, deposit: number, start: string, end: string, additions: string) {
@@ -51,8 +52,10 @@ export default function NewAgreementPage() {
   const [unitId, setUnitId] = useState("");
   const [tenantId, setTenantId] = useState("");
   const [monthlyRent, setMonthlyRent] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [error, setError] = useState("");
-  const ownersListings = currentUser ? data.properties.filter((property) => property.ownerId === currentUser.id && property.verification === "verified" && property.purpose === "rent") : [];
+  const ownersListings = currentUser ? data.properties.filter((property) => property.ownerId === currentUser.id && property.verification === "verified" && property.purpose !== "sale") : [];
   const units = useMemo(() => data.units.filter((unit) => unit.propertyId === propertyId && unit.status === "vacant"), [data.units, propertyId]);
   const tenants = data.users.filter((user) => user.role === "tenant");
 
@@ -76,15 +79,14 @@ export default function NewAgreementPage() {
     const tenant = data.users.find((item) => item.id === tenantId && item.role === "tenant");
     const rent = Number(monthlyRent);
     const deposit = Number(formData.get("deposit"));
-    const startDate = String(formData.get("startDate"));
-    const endDate = String(formData.get("endDate"));
+    const today = new Date().toISOString().slice(0, 10);
     const ownerSignature = String(formData.get("ownerSignature") ?? "").trim();
     const additions = String(formData.get("additions") ?? "").trim();
-    if (!property || property.purpose !== "rent" || property.verification !== "verified" || property.availability !== "vacant" || !unit || !tenant) {
+    if (!property || property.purpose === "sale" || property.verification !== "verified" || property.availability !== "vacant" || !unit || !tenant) {
       setError("Choose a verified property, a currently vacant unit, and a registered tenant.");
       return;
     }
-    if (!Number.isFinite(rent) || rent <= 0 || !Number.isFinite(deposit) || deposit < 0 || !startDate || !endDate || endDate <= startDate || ownerSignature !== owner.name) {
+    if (!Number.isFinite(rent) || rent <= 0 || !Number.isFinite(deposit) || deposit < 0 || !startDate || startDate < today || !endDate || endDate <= startDate || ownerSignature !== owner.name) {
       setError("Check rent, deposit, dates and enter your account name exactly as the owner signature.");
       return;
     }
@@ -126,7 +128,7 @@ export default function NewAgreementPage() {
     <main className="workspace-page">
       <div className="workspace-heading"><div><span className="section-kicker">Tenancy workflow</span><h1>Prepare an agreement</h1><p>Owner proposes terms; the tenant reviews and signs separately.</p></div><Link href="/agreements" className="secondary-button">My agreements</Link></div>
       <div className="demo-warning"><strong>Template, not legal advice</strong><span>The agreement is a reviewable draft. This prototype does not verify identities or e-signatures. Confirm current Ghanaian legal requirements with a qualified practitioner. A proposal reserves the chosen unit until accepted or cancelled.</span></div>
-      {!ownersListings.some((property) => data.units.some((unit) => unit.propertyId === property.id && unit.status === "vacant")) && <div className="empty-state compact"><ShieldCheck size={23}/><strong>No verified vacant units to let</strong><span>Only verified properties with vacant units can be placed under a new tenancy.</span><Link className="secondary-button" href="/inventory">Manage vacancy status</Link></div>}
+      {!ownersListings.some((property) => data.units.some((unit) => unit.propertyId === property.id && unit.status === "vacant")) && <div className="empty-state compact"><ShieldCheck size={23}/><strong>No verified vacant units to let or lease</strong><span>Only verified rental or lease properties with vacant units can be placed under a new tenancy.</span><Link className="secondary-button" href="/inventory">Manage vacancy status</Link></div>}
       <form className="workspace-panel workspace-form agreement-form" onSubmit={submit}>
         <h2>Parties and accommodation</h2>
         <div className="form-grid">
@@ -135,8 +137,8 @@ export default function NewAgreementPage() {
           <label>Registered tenant<select required value={tenantId} onChange={(event) => setTenantId(event.target.value)}><option value="">Choose a tenant profile</option>{tenants.map((tenant) => <option value={tenant.id} key={tenant.id}>{tenant.name} · {tenant.email}</option>)}</select><small>The tenant account must exist so they can sign this proposal.</small></label>
           <label>Monthly rent (GH₵)<input type="number" min="1" step="1" required value={monthlyRent} onChange={(event) => setMonthlyRent(event.target.value)}/></label>
           <label>Security deposit (GH₵)<input name="deposit" type="number" min="0" step="1" defaultValue="0" required/></label>
-          <label>Tenancy start date<input name="startDate" type="date" min={new Date().toISOString().slice(0, 10)} required/></label>
-          <label>Tenancy end date<input name="endDate" type="date" min={new Date().toISOString().slice(0, 10)} required/></label>
+          <label>Tenancy start date<DatePicker ariaLabel="Tenancy start date" value={startDate} onChange={setStartDate} minToday required/></label>
+          <label>Tenancy end date<DatePicker ariaLabel="Tenancy end date" value={endDate} onChange={setEndDate} min={startDate || undefined} minToday required/></label>
           <label className="full-field">Additional terms<textarea name="additions" rows={4} maxLength={2000} placeholder="Optional terms mutually agreed by the parties."/></label>
           <label className="full-field">Owner signature<input name="ownerSignature" placeholder={`Type exactly: ${owner.name}`} required/><small>Typed signature for this local workflow only; no electronic-signature verification is provided.</small></label>
           <label className="checkbox-field full-field"><input type="checkbox" required/>I have reviewed this draft and confirm that all entered terms are accurate and subject to applicable law.</label>

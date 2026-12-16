@@ -23,7 +23,13 @@ export function SelectMenu({
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const selected = options.find((option) => option.value === value);
+
+  function openAt(index: number) {
+    setOpen(true);
+    requestAnimationFrame(() => optionRefs.current[index]?.focus());
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -53,9 +59,13 @@ export function SelectMenu({
         className="select-menu-trigger"
         onClick={() => setOpen((isOpen) => !isOpen)}
         onKeyDown={(event) => {
-          if (event.key === "ArrowDown") {
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             event.preventDefault();
-            setOpen(true);
+            const selectedIndex = options.findIndex((option) => option.value === value);
+            const index = selectedIndex < 0
+              ? event.key === "ArrowDown" ? 0 : options.length - 1
+              : selectedIndex;
+            openAt(index);
           }
         }}
         ref={triggerRef}
@@ -66,7 +76,7 @@ export function SelectMenu({
       </button>
       {open && (
         <div className="select-menu-popover" role="listbox" aria-label={ariaLabel}>
-          {options.map((option) => (
+          {options.map((option, index) => (
             <button
               aria-selected={option.value === value}
               className={option.value === value ? "select-menu-option selected" : "select-menu-option"}
@@ -76,6 +86,17 @@ export function SelectMenu({
                 setOpen(false);
                 triggerRef.current?.focus();
               }}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Home" && event.key !== "End") return;
+                event.preventDefault();
+                const nextIndex = event.key === "Home"
+                  ? 0
+                  : event.key === "End"
+                    ? options.length - 1
+                    : Math.min(options.length - 1, Math.max(0, index + (event.key === "ArrowDown" ? 1 : -1)));
+                optionRefs.current[nextIndex]?.focus();
+              }}
+              ref={(element) => { optionRefs.current[index] = element; }}
               role="option"
               type="button"
             >

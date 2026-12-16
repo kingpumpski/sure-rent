@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Bath, BedDouble, Building2, CalendarDays, Heart, MapPin, ShieldCheck } from "lucide-react";
 import { FormEvent, useMemo, useState } from "react";
+import { DatePicker } from "@/components/DatePicker";
 import { formatDate, formatMoney, isSearchable, makeSureRentId, useSureRent } from "@/lib/store";
 
 export default function PropertyDetailPage() {
@@ -40,6 +41,7 @@ function PropertyDetailContent() {
     event.preventDefault();
     if (!currentUser) { router.push(`/auth/sign-in?next=/properties/${encodeURIComponent(id)}`); return; }
     if (currentUser.role !== "tenant") { setFeedback("Sign in with a seeker account to request a viewing."); return; }
+    if (preferredDate < new Date().toISOString().slice(0, 10)) { setFeedback("Choose today or a future date for the viewing."); return; }
     const form = event.currentTarget;
     const formData = new FormData(form);
     const viewing = {
@@ -55,6 +57,7 @@ function PropertyDetailContent() {
     updateData((current) => ({ ...current, viewings: [viewing, ...current.viewings] }));
     addNotice(listing.ownerId, "New viewing request", `${currentUser.name} requested a viewing of ${listing.title}.`, "/dashboard");
     setFeedback("Viewing request sent to the property owner.");
+    setPreferredDate("");
     form.reset();
   }
 
@@ -79,7 +82,7 @@ function PropertyDetailContent() {
             <span>Request a viewing</span><h3>Interested in this property?</h3>
             {owner && <p className="owner-attribution">Listed by verified owner {owner.name}</p>}
             <form onSubmit={requestViewing}>
-              <label>Preferred date<input type="date" min={new Date().toISOString().slice(0, 10)} value={preferredDate} onChange={(event) => setPreferredDate(event.target.value)} required/></label>
+              <label>Preferred date<DatePicker ariaLabel="Preferred viewing date" minToday value={preferredDate} onChange={setPreferredDate} required/></label>
               <label>Message to owner<textarea name="message" rows={3} maxLength={500} placeholder="Tell the owner when you are available..." required/></label>
               <button type="submit"><CalendarDays size={16}/> Request viewing</button>
             </form>

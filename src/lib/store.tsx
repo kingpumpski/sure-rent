@@ -10,10 +10,55 @@ import {
   type ReactNode,
 } from "react";
 
-export type Role = "owner" | "tenant" | "officer";
+export type Role = "owner" | "tenant" | "officer" | "finance";
 export type VerificationStatus = "pending" | "verified" | "rejected" | "suspended";
 export type Availability = "vacant" | "reserved" | "occupied";
 export type ListingPurpose = "rent" | "sale" | "lease";
+
+export const ghanaRegions = [
+  "Ahafo",
+  "Ashanti",
+  "Bono",
+  "Bono East",
+  "Central",
+  "Eastern",
+  "Greater Accra",
+  "North East",
+  "Northern",
+  "Oti",
+  "Savannah",
+  "Upper East",
+  "Upper West",
+  "Volta",
+  "Western",
+  "Western North",
+];
+
+const regionLocationTerms: Record<string, string[]> = {
+  Ahafo: ["goaso", "kenyasi"],
+  Ashanti: ["kumasi", "obuasi", "ejisu", "mampong"],
+  Bono: ["sunyani", "berekum", "dormaa"],
+  "Bono East": ["techiman", "kintampo", "atebubu"],
+  Central: ["cape coast", "winneba", "elmina", "kasoa"],
+  Eastern: ["koforidua", "nkawkaw", "akosombo", "nsawam"],
+  "Greater Accra": ["accra", "tema", "madina", "tshie", "teshie", "legon", "osu", "labone", "cantonments"],
+  "North East": ["nalerigu", "gambaga"],
+  Northern: ["tamale", "yendi", "savelugu"],
+  Oti: ["dambai", "nkwanta"],
+  Savannah: ["damongo", "bole"],
+  "Upper East": ["bolgatanga", "navrongo", "bawku"],
+  "Upper West": ["wa", "lawra", "tumu"],
+  Volta: ["ho", "keta", "aflao", "hohoe"],
+  Western: ["sekondi", "takoradi", "tarkwa", "axim"],
+  "Western North": ["sefwi", "bibiani", "enchi"],
+};
+
+export function matchesRegion(location: string, region: string) {
+  if (!region) return true;
+  const normalizedLocation = location.toLowerCase();
+  const terms = [region.toLowerCase(), ...(regionLocationTerms[region] ?? [])];
+  return terms.some((term) => normalizedLocation.includes(term));
+}
 
 export type User = {
   id: string;
@@ -147,6 +192,7 @@ function createInitialData(): SureRentData {
     { id: "demo-owner", name: "Kofi Asante", email: "owner@surerent.demo", phone: "+233 55 000 0000", role: "owner", createdAt: DEMO_CREATED_AT },
     { id: "demo-tenant", name: "Ama Mensah", email: "tenant@surerent.demo", phone: "+233 24 000 0000", role: "tenant", createdAt: DEMO_CREATED_AT },
     { id: "demo-officer", name: "Akosua Owusu", email: "officer@surerent.demo", phone: "+233 20 000 0000", role: "officer", createdAt: DEMO_CREATED_AT },
+    { id: "demo-finance", name: "Nana Asare", email: "finance@surerent.demo", phone: "+233 50 000 0000", role: "finance", createdAt: DEMO_CREATED_AT },
   ];
   const rows = [
     ["Modern 3 Bedroom Apartment", "Apartment", "East Legon, Accra", 4500, 3, 3, "1,850 sq ft"],
@@ -212,6 +258,11 @@ function readStoredData(): SureRentData {
   if (!saved) return storeSnapshot;
   const parsed = JSON.parse(saved) as Partial<SureRentData>;
   const initial = createInitialData();
+  const storedUsers = Array.isArray(parsed.users) && parsed.users.length ? parsed.users : initial.users;
+  const demoFinanceUser = initial.users.find((user) => user.role === "finance");
+  const users = demoFinanceUser && !storedUsers.some((user) => user.role === "finance")
+    ? [...storedUsers, demoFinanceUser]
+    : storedUsers;
   const properties = (Array.isArray(parsed.properties) ? parsed.properties : initial.properties).map((property) => ({
     ...property,
     purpose: property.purpose || "rent",
@@ -239,7 +290,7 @@ function readStoredData(): SureRentData {
   return {
     ...initial,
     ...parsed,
-    users: Array.isArray(parsed.users) && parsed.users.length ? parsed.users : initial.users,
+    users,
     properties,
     units,
     notifications: Array.isArray(parsed.notifications) ? parsed.notifications : initial.notifications,

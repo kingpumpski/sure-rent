@@ -10,6 +10,7 @@ const demoEmails: Record<Role, string> = {
   owner: "owner@surerent.demo",
   tenant: "tenant@surerent.demo",
   officer: "officer@surerent.demo",
+  finance: "finance@surerent.demo",
 };
 
 export default function SignInPage() {
@@ -40,7 +41,7 @@ export default function SignInPage() {
     const user = data.users.find((item) => item.email === demoEmails[role]);
     if (user) {
       signIn(user);
-      router.push(role === "tenant" ? "/properties" : role === "officer" ? "/review" : "/dashboard");
+      router.push(role === "tenant" ? "/properties" : role === "officer" ? "/review" : role === "finance" ? "/reports" : "/dashboard");
     }
   }
 
@@ -69,7 +70,7 @@ export default function SignInPage() {
             {error && <p className="form-error" role="alert">{error}</p>}
             <button type="submit">Sign in <ArrowRight size={17}/></button>
           </form>
-          <div className="demo-logins"><span>Or open a demo workspace</span><div><button onClick={() => quickSignIn("owner")}>Owner</button><button onClick={() => quickSignIn("tenant")}>Tenant</button><button onClick={() => quickSignIn("officer")}>Review officer</button></div></div>
+          <div className="demo-logins"><span>Or open a demo workspace</span><div><button onClick={() => quickSignIn("owner")}>Owner</button><button onClick={() => quickSignIn("tenant")}>Tenant</button><button onClick={() => quickSignIn("officer")}>Review officer</button><button onClick={() => quickSignIn("finance")}>Account officer</button></div></div>
           <p className="auth-switch">New to SureRent? <Link href="/auth/register">Create an account</Link></p>
           <Link className="auth-back" href="/">← Back to property search</Link>
         </div>

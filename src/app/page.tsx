@@ -3,18 +3,29 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowRight, Building2, Check, ChevronDown, House,
+  ArrowRight, Building2, Check, House,
   MapPin, Search, ShieldCheck, Star,
 } from "lucide-react";
 import { FormEvent, useMemo, useState } from "react";
 import { PropertyCard } from "@/components/PropertyCard";
-import { isSearchable, useSureRent } from "@/lib/store";
+import { SelectMenu } from "@/components/SelectMenu";
+import { ghanaRegions, isSearchable, useSureRent } from "@/lib/store";
+
+const regionOptions = [{ value: "", label: "All regions" }, ...ghanaRegions.map((region) => ({ value: region, label: region }))];
+const propertyTypeOptions = ["Apartment", "House", "Townhouse", "Duplex", "Commercial"].map((type) => ({ value: type, label: type }));
+const priceOptions = [
+  { value: "", label: "Any price" },
+  { value: "0-2000", label: "Under GH₵2,000" },
+  { value: "2000-5000", label: "GH₵2,000–5,000" },
+  { value: "5000-100000000", label: "Above GH₵5,000" },
+];
 
 export default function Home() {
   const { data } = useSureRent();
   const router = useRouter();
   const [purpose, setPurpose] = useState("Rent");
   const [location, setLocation] = useState("");
+  const [region, setRegion] = useState("");
   const [type, setType] = useState("");
   const [priceRange, setPriceRange] = useState("");
   const available = useMemo(() => data.properties.filter((property) => isSearchable(property, data.units)), [data.properties, data.units]);
@@ -23,6 +34,7 @@ export default function Home() {
     event.preventDefault();
     const query = new URLSearchParams();
     if (location.trim()) query.set("location", location.trim());
+    if (region) query.set("region", region);
     if (type) query.set("type", type);
     if (priceRange) query.set("price", priceRange);
     query.set("purpose", purpose === "Buy" ? "sale" : purpose === "Commercial" ? "commercial" : "rent");
@@ -47,8 +59,9 @@ export default function Home() {
             </div>
             <form className="search-fields" onSubmit={search}>
               <label className="field location-field"><span>Location</span><div><MapPin size={18} /><input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Area, city or region" /></div></label>
-              <label className="field"><span>Property type</span><div><House size={18} /><select value={type} onChange={(event) => setType(event.target.value)}><option value="">All types</option><option>Apartment</option><option>House</option><option>Townhouse</option><option>Duplex</option><option>Commercial</option></select><ChevronDown size={16} /></div></label>
-              <label className="field"><span>Price range</span><div><span className="cedi">GH₵</span><select value={priceRange} onChange={(event) => setPriceRange(event.target.value)}><option value="">Any price</option><option value="0-2000">Under GH₵2,000</option><option value="2000-5000">GH₵2,000–5,000</option><option value="5000-100000000">Above GH₵5,000</option></select><ChevronDown size={16} /></div></label>
+              <div className="field"><span>Region</span><div className="field-control"><SelectMenu ariaLabel="Region" className="field-select-menu" options={regionOptions} value={region} onChange={setRegion}/></div></div>
+              <div className="field"><span>Property type</span><div className="field-control"><House size={18}/><SelectMenu ariaLabel="Property type" className="field-select-menu" options={[{ value: "", label: "All types" }, ...propertyTypeOptions]} value={type} onChange={setType}/></div></div>
+              <div className="field"><span>Price range</span><div className="field-control"><span className="cedi">GH₵</span><SelectMenu ariaLabel="Price range" className="field-select-menu" options={priceOptions} value={priceRange} onChange={setPriceRange}/></div></div>
               <button className="search-button" type="submit"><Search size={20} /><span>Search</span></button>
             </form>
           </div>

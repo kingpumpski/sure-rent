@@ -17,14 +17,17 @@ export default function DashboardPage() {
   const verifiedCount = owned.filter((property) => property.verification === "verified").length;
   const ownAgreements = data.agreements.filter((agreement) => agreement.ownerId === user.id || agreement.tenantId === user.id);
   const contractedRent = ownAgreements.filter((agreement) => agreement.ownerId === user.id && agreement.status === "signed").reduce((total, agreement) => total + agreement.monthlyRent, 0);
+  const chartEnd = owned.reduce((latest, property) => {
+    const created = new Date(property.createdAt);
+    return created > latest ? created : latest;
+  }, new Date("2026-01-01T00:00:00.000Z"));
   const chartData = Array.from({ length: 6 }, (_, index) => {
-    const date = new Date();
-    date.setMonth(date.getMonth() - (5 - index), 1);
+    const date = new Date(Date.UTC(chartEnd.getUTCFullYear(), chartEnd.getUTCMonth() - (5 - index), 1));
     const count = owned.filter((property) => {
       const created = new Date(property.createdAt);
-      return created.getMonth() === date.getMonth() && created.getFullYear() === date.getFullYear();
+      return created.getUTCMonth() === date.getUTCMonth() && created.getUTCFullYear() === date.getUTCFullYear();
     }).length;
-    return { label: date.toLocaleString("en", { month: "short" }), count, percent: Math.min(100, Math.max(8, count * 30)) };
+    return { label: date.toLocaleString("en", { month: "short", timeZone: "UTC" }), count, percent: Math.min(100, Math.max(8, count * 30)) };
   });
 
   function respondViewing(id: string, status: "Confirmed" | "Declined") {
@@ -70,6 +73,17 @@ export default function DashboardPage() {
     </main>;
   }
 
+  if (user.role === "finance") {
+    const signedAgreements = data.agreements.filter((agreement) => agreement.status === "signed" || agreement.status === "ended");
+    const activeListings = data.properties.filter((property) => property.verification === "verified").length;
+    return <main className="workspace-page">
+      <div className="workspace-heading"><div><span className="section-kicker">Finance workspace · Local demo</span><h1>Account reporting</h1><p>Generate period-scoped reports from recorded listings and agreement terms.</p></div><Link className="primary-button" href="/reports">Open reports</Link></div>
+      <div className="demo-warning"><strong>Recorded contract data only</strong><span>SureRent has no payment ledger or tax rules configured. These totals do not represent receipts, taxable income or tax payable.</span></div>
+      <div className="dashboard-grid"><Metric title="Verified listings" value={activeListings} icon={<Building2/>} href="/reports"/><Metric title="Recorded rental agreements" value={signedAgreements.length} icon={<FileSignature/>} href="/reports"/><Metric title="Sales completed" value="Not tracked" icon={<CircleDollarSign/>} href="/reports"/><Metric title="Tax periods" value="Select period" icon={<CalendarDays/>} href="/reports"/></div>
+      <div className="dashboard-shortcuts"><Link href="/reports">Tax support report<span>Contracted rent only; no tax calculation</span></Link><Link href="/reports">Rental & lease register<span>Recorded agreement terms</span></Link><Link href="/reports">Sales listing summary<span>Asking prices, not completed sales</span></Link></div>
+    </main>;
+  }
+
   return (
     <main className="dashboard-page">
       <aside className="dashboard-sidebar">
@@ -94,7 +108,7 @@ export default function DashboardPage() {
           <article className="metric-card"><span className="metric-icon"><CircleDollarSign/></span><div><p>Contracted monthly rent</p><strong>{formatMoney(contractedRent)}</strong><small>Signed agreements only · not payment income</small></div></article>
         </div>
         <div className="dashboard-panels">
-          <article className="chart-panel"><div className="panel-heading"><div><span>Property submissions</span><h2>Last 6 months</h2></div><Link href="/reports">Reports →</Link></div><div className="chart"><div className="chart-lines"><i/><i/><i/><i/></div>{chartData.map((item) => <div className="bar-wrap" key={item.label}><div className="bar" style={{height:`${item.percent}%`}}/><span>{item.label} · {item.count}</span></div>)}</div></article>
+          <article className="chart-panel">          <div className="panel-heading"><div><span>Property submissions</span><h2>Six months ending with latest listing</h2></div><Link href="/reports">Reports →</Link></div><div className="chart"><div className="chart-lines"><i/><i/><i/><i/></div>{chartData.map((item) => <div className="bar-wrap" key={item.label}><div className="bar" style={{height:`${item.percent}%`}}/><span>{item.label} · {item.count}</span></div>)}</div></article>
           <article className="activity-panel"><div className="panel-heading"><div><span>Stay informed</span><h2>Quick actions</h2></div></div><div className="owner-action-list"><Link href="/inventory"><House size={16}/>Update room availability<ArrowLabel/></Link><Link href="/agreements/new"><FileSignature size={16}/>Prepare tenancy agreement<ArrowLabel/></Link><Link href="/notifications"><CalendarDays size={16}/>Open notifications<ArrowLabel/></Link><Link href="/reports"><CircleDollarSign size={16}/>Generate a report<ArrowLabel/></Link></div></article>
         </div>
         {message && <p className="form-feedback" role="status">{message}</p>}
@@ -114,7 +128,7 @@ export default function DashboardPage() {
   );
 }
 
-function Metric({ title, value, icon, href }: { title: string; value: number; icon: React.ReactNode; href: string }) {
+function Metric({ title, value, icon, href }: { title: string; value: number | string; icon: React.ReactNode; href: string }) {
   return <Link className="metric-card metric-link" href={href}><span className="metric-icon">{icon}</span><div><p>{title}</p><strong>{value}</strong><small>Open details →</small></div></Link>;
 }
 
