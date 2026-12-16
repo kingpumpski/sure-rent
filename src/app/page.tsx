@@ -108,6 +108,14 @@ export default function Home() {
         <div className="confidence-image"><div className="verification-card"><div className="verification-icon"><ShieldCheck/></div><div><strong>Verified & vacant</strong><span>Available to enquire</span></div><Star size={18} fill="currentColor"/></div></div>
       </section>
 
+      <section className="owner-partner-section">
+        <div><span className="section-kicker">For property owners</span><h2>Make every vacancy count.</h2><p>Reach people searching verified, available homes, then manage enquiries, occupancy and tenancy records in one place.</p>
+          <div className="owner-partner-benefits"><span><Check size={15}/> Visibility only while vacant</span><span><Check size={15}/> Track rooms and reservations</span><span><Check size={15}/> Keep tenancy terms organised</span></div>
+          <p className="owner-payment-note">Recommended model: optional owner tools plans plus a clearly disclosed, mutually agreed service fee per completed tenancy. Demo notice: SureRent does not collect rent or deduct fees here. Production payouts should use a licensed provider with compliant split settlement; SureRent should not hold pooled rent.</p>
+        </div>
+        <div className="owner-partner-actions"><Link href="/properties/new" className="primary-button">List your property <ArrowRight size={16}/></Link><Link href="/about/verification">See how listing review works</Link></div>
+      </section>
+
       <footer>
         <div className="footer-brand"><Link href="/" className="brand light"><span className="brand-mark"><House size={20}/></span><span>Sure<span>Rent</span></span></Link><p>Verified properties. Fair prices.<br/>Secure accommodation.</p></div>
         <div className="footer-links">

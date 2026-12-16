@@ -88,7 +88,7 @@ export default function PropertiesPage() {
         <div className="toolbar-select"><span>Price range</span><SelectMenu ariaLabel="Price range" options={priceOptions} value={filters.price} onChange={(price) => setFilters({ ...filters, price })}/></div>
         <div className="toolbar-select"><span>Min bedrooms</span><SelectMenu ariaLabel="Minimum bedrooms" options={bedroomOptions} value={filters.bedrooms} onChange={(bedrooms) => setFilters({ ...filters, bedrooms })}/></div>
         <div className="toolbar-select"><span>Sort by</span><SelectMenu ariaLabel="Sort by" options={sortOptions} value={sort} onChange={setSort}/></div>
-        <button className="listing-search-button" type="submit"><Search size={17}/><span>Search</span></button>
+        <button aria-label="Search listings" className="listing-search-button" type="submit"><Search size={17}/><span>Search</span></button>
       </form>
 
       <section className="listing-content">
@@ -104,16 +104,17 @@ export default function PropertiesPage() {
           )}
         </div>
         <aside className="map-panel" aria-label="Google Maps area view">
-          <iframe title={`Google Maps ${mapView} view of ${mapLocation}`} src={mapUrl} loading="lazy" referrerPolicy="no-referrer-when-downgrade"/>
-          <div className="map-control-bar">
+          <div className="map-panel-heading">
             <div className="map-view-switch" aria-label="Map style">
-              <button className={mapView === "roadmap" ? "active" : ""} onClick={() => setMapView("roadmap")} type="button">Map</button>
-              <button className={mapView === "satellite" ? "active" : ""} onClick={() => setMapView("satellite")} type="button">Satellite</button>
+              <button aria-pressed={mapView === "roadmap"} className={mapView === "roadmap" ? "active" : ""} onClick={() => setMapView("roadmap")} type="button">Map</button>
+              <button aria-pressed={mapView === "satellite"} className={mapView === "satellite" ? "active" : ""} onClick={() => setMapView("satellite")} type="button">Satellite</button>
             </div>
             <a href={externalMapUrl} target="_blank" rel="noopener noreferrer">Open Google Maps ↗</a>
           </div>
-          <div className="map-caption"><strong>{filters.location || filters.region || "Ghana"}</strong><span>Neighborhood-level map view. Individual property pins and exact addresses are not available.</span></div>
-          {availableMapItems.length > 0 && <div className="map-listing-strip">{availableMapItems.slice(0, 3).map((property) => <Link href={`/properties/${property.id}`} key={property.id}><span>{property.title}</span><strong>GH₵{formatNumber(property.price)}</strong></Link>)}</div>}
+          <div className="map-caption"><strong>{filters.location || filters.region || "Ghana"}</strong><span>Area-level view. No exact addresses or property coordinates are published.</span></div>
+          <div className="map-canvas"><iframe title={`Google Maps ${mapView} view of ${mapLocation}`} src={mapUrl} loading="lazy" referrerPolicy="no-referrer-when-downgrade"/></div>
+          <div className="map-listing-heading"><strong>Available nearby</strong><span>Prices shown are listing prices, not map pins.</span></div>
+          {availableMapItems.length > 0 && <div className="map-listing-strip">{availableMapItems.slice(0, 3).map((property) => <Link href={`/properties/${property.id}`} key={property.id}><span>{property.title}</span><strong>{property.purpose === "sale" ? `GH₵${formatNumber(property.price)} · sale` : `GH₵${formatNumber(property.price)} / month`}</strong></Link>)}</div>}
           {!availableMapItems.length && <span className="map-empty">No available listings in this area</span>}
         </aside>
       </section>

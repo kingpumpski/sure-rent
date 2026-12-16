@@ -76,6 +76,11 @@ export type Property = {
   type: string;
   purpose: ListingPurpose;
   location: string;
+  digitalAddress?: string;
+  region?: string;
+  town?: string;
+  suburb?: string;
+  landmarks?: string;
   price: number;
   bedrooms: number;
   bathrooms: number;
@@ -334,6 +339,7 @@ type StoreContextValue = {
   currentUser: User | null;
   updateData: (updater: (current: SureRentData) => SureRentData) => void;
   addNotice: (userId: string, title: string, message: string, href?: string) => void;
+  announceAvailableProperty: (property: Property) => void;
   signIn: (user: User) => void;
   signOut: () => void;
 };
@@ -376,6 +382,31 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         ...current.notifications,
       ],
     }));
+  }, [updateData]);
+
+  const announceAvailableProperty = useCallback((property: Property) => {
+    if (!isSearchable(property, storeSnapshot.units)) return;
+    const tenants = storeSnapshot.users.filter((user) => user.role === "tenant");
+    if (!tenants.length) return;
+    const params = new URLSearchParams({
+      location: property.suburb || property.location,
+      purpose: property.purpose,
+    });
+    if (property.region) params.set("region", property.region);
+    const purposeLabel = property.purpose === "sale" ? "for sale" : property.purpose === "lease" ? "for lease" : "for rent";
+    const priceLabel = property.purpose === "sale"
+      ? `Asking price GH₵${formatNumber(property.price)}.`
+      : `From GH₵${formatNumber(property.price)} per month.`;
+    const createdAt = today();
+    const notices: Notice[] = tenants.map((tenant) => ({
+      id: makeId("N"),
+      userId: tenant.id,
+      title: `New verified property ${purposeLabel}`,
+      message: `${property.title} in ${property.location} is now verified and available. ${priceLabel}`,
+      href: `/properties?${params.toString()}`,
+      createdAt,
+    }));
+    updateData((current) => ({ ...current, notifications: [...notices, ...current.notifications] }));
   }, [updateData]);
 
   const signIn = useCallback((user: User) => {
@@ -455,8 +486,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [data.currentUserId, data.users],
   );
   const value = useMemo(
-    () => ({ data, hydrated, currentUser, updateData, addNotice, signIn, signOut }),
-    [data, hydrated, currentUser, updateData, addNotice, signIn, signOut],
+    () => ({ data, hydrated, currentUser, updateData, addNotice, announceAvailableProperty, signIn, signOut }),
+    [data, hydrated, currentUser, updateData, addNotice, announceAvailableProperty, signIn, signOut],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

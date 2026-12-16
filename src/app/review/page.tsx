@@ -6,7 +6,7 @@ import { Check, ShieldCheck, X } from "lucide-react";
 import { useSureRent } from "@/lib/store";
 
 export default function ReviewPage() {
-  const { data, currentUser, updateData, addNotice } = useSureRent();
+  const { data, currentUser, updateData, addNotice, announceAvailableProperty } = useSureRent();
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState("");
   const pending = data.properties.filter((property) => property.verification === "pending");
@@ -35,6 +35,7 @@ export default function ReviewPage() {
       } : item),
     }));
     addNotice(property.ownerId, outcome === "verified" ? "Property review completed" : "Property submission needs changes", `${property.title}: ${note}`, "/dashboard");
+    if (outcome === "verified") announceAvailableProperty({ ...property, verification: "verified" });
     setFeedback(outcome === "verified" ? "Demo review recorded. This is not official ownership verification." : "Rejection reason recorded and sent to the owner.");
   }
 
@@ -49,6 +50,7 @@ export default function ReviewPage() {
         return <article className="review-card" key={property.id}>
           <div className="review-card-heading"><div><span className="section-kicker">{property.type} · {property.id}</span><h2>{property.title}</h2><p>{property.location} · {unitCount} inventory units</p></div><span className="status review">Pending review</span></div>
           <p className="review-description">{property.description}</p>
+          <div className="review-owner"><strong>Address details (restricted)</strong><span>GhanaPost GPS: {property.digitalAddress ?? "Not supplied"} · Town: {property.town ?? "Not supplied"} · Region: {property.region ?? "Not supplied"} · Area: {property.suburb ?? property.location} · Landmarks: {property.landmarks ?? "Not supplied"}</span></div>
           <div className="review-owner"><strong>Submitted by</strong><span>{owner?.name ?? "Unknown owner"} · {owner?.email ?? "No email"}</span></div>
           <form onSubmit={(event) => { event.preventDefault(); decide(property.id, "verified"); }} className="review-decision">
             <label>Review note / evidence reference<textarea value={notes[property.id] ?? ""} onChange={(event) => setNotes({ ...notes, [property.id]: event.target.value })} minLength={10} maxLength={1000} placeholder="Record what was checked, the source, and any limitations. Do not claim checks that were not performed." required/></label>

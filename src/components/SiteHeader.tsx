@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Bell, ChevronDown, House, LogOut, Menu, Plus, UserRound, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useSureRent } from "@/lib/store";
 
 const subscribeToMount = () => () => {};
@@ -12,36 +12,69 @@ const getServerMountedSnapshot = () => false;
 
 export function SiteHeader() {
   const { data, currentUser, signOut } = useSureRent();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [accountOpen, setAccountOpen] = useState(false);
+  const [navigationMenuPath, setNavigationMenuPath] = useState<string | null>(null);
+  const [accountMenuPath, setAccountMenuPath] = useState<string | null>(null);
+  const headerInnerRef = useRef<HTMLDivElement>(null);
+  const accountTriggerRef = useRef<HTMLButtonElement>(null);
   const mounted = useSyncExternalStore(subscribeToMount, getMountedSnapshot, getServerMountedSnapshot);
   const pathname = usePathname();
   const router = useRouter();
+  const menuOpen = navigationMenuPath === pathname;
+  const accountOpen = accountMenuPath === pathname;
   const visibleUser = mounted ? currentUser : null;
   const unread = visibleUser
     ? data.notifications.filter((notice) => notice.userId === visibleUser.id && !notice.readAt).length
     : 0;
   const authPage = pathname.startsWith("/auth/");
 
+  useEffect(() => {
+    if (!accountOpen && !menuOpen) return;
+    function closeOutside(event: PointerEvent) {
+      if (!headerInnerRef.current?.contains(event.target as Node)) {
+        setAccountMenuPath(null);
+        setNavigationMenuPath(null);
+      }
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setAccountMenuPath(null);
+        setNavigationMenuPath(null);
+        if (accountOpen) accountTriggerRef.current?.focus();
+      }
+    }
+    function closeOnHistoryNavigation() {
+      setAccountMenuPath(null);
+      setNavigationMenuPath(null);
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("popstate", closeOnHistoryNavigation);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("popstate", closeOnHistoryNavigation);
+    };
+  }, [accountOpen, menuOpen]);
+
   function leaveAccount() {
     signOut();
-    setAccountOpen(false);
+    setAccountMenuPath(null);
     router.push("/");
   }
 
   return (
     <header className="site-header">
-      <div className="site-header-inner">
+      <div className="site-header-inner" ref={headerInnerRef}>
         <Link className="brand" href="/" aria-label="SureRent home">
           <span className="brand-mark"><House size={19} /></span>
           <span>Sure<span>Rent</span></span>
         </Link>
         {!authPage && (
           <nav className={menuOpen ? "site-nav open" : "site-nav"} aria-label="Main navigation">
-            <Link href="/properties" onClick={() => setMenuOpen(false)}>Find a home</Link>
-            <Link href="/dashboard" onClick={() => setMenuOpen(false)}>Owner workspace</Link>
-            {visibleUser?.role === "officer" && <Link href="/review" onClick={() => setMenuOpen(false)}>Review queue</Link>}
-            <Link href="/reports" onClick={() => setMenuOpen(false)}>Reports</Link>
+            <Link href="/properties" onClick={() => setNavigationMenuPath(null)}>Find a home</Link>
+            <Link href="/dashboard" onClick={() => setNavigationMenuPath(null)}>Owner workspace</Link>
+            {visibleUser?.role === "officer" && <Link href="/review" onClick={() => setNavigationMenuPath(null)}>Review queue</Link>}
+            <Link href="/reports" onClick={() => setNavigationMenuPath(null)}>Reports</Link>
           </nav>
         )}
         <div className="site-header-actions">
@@ -53,7 +86,7 @@ export function SiteHeader() {
           )}
           {visibleUser ? (
             <div className="account-menu-wrap">
-              <button className="account-menu-button" onClick={() => setAccountOpen(!accountOpen)} aria-expanded={accountOpen}>
+              <button aria-expanded={accountOpen} aria-haspopup="menu" className="account-menu-button" onClick={() => { setNavigationMenuPath(null); setAccountMenuPath(accountOpen ? null : pathname); }} ref={accountTriggerRef} type="button">
                 <span className="account-avatar">{visibleUser.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span>
                 <span className="account-menu-name">{visibleUser.name.split(" ")[0]}</span>
                 <ChevronDown size={15} />
@@ -61,9 +94,9 @@ export function SiteHeader() {
               {accountOpen && (
                 <div className="account-popover">
                   <div className="account-popover-profile"><strong>{visibleUser.name}</strong><span>{visibleUser.email}</span><small>{visibleUser.role} · local demo</small></div>
-                  <Link href="/account" onClick={() => setAccountOpen(false)}><UserRound size={15} /> Manage account</Link>
-                  <Link href="/agreements" onClick={() => setAccountOpen(false)}><House size={15} /> Tenancy agreements</Link>
-                  <button onClick={leaveAccount}><LogOut size={15} /> Sign out</button>
+                  <Link href="/account" onClick={() => setAccountMenuPath(null)} role="menuitem"><UserRound size={15} /> Manage account</Link>
+                  <Link href="/agreements" onClick={() => setAccountMenuPath(null)} role="menuitem"><House size={15} /> Tenancy agreements</Link>
+                  <button onClick={leaveAccount} role="menuitem" type="button"><LogOut size={15} /> Sign out</button>
                 </div>
               )}
             </div>
@@ -74,7 +107,7 @@ export function SiteHeader() {
             <Link className="header-add-property" href="/properties/new"><Plus size={16} /> List property</Link>
           )}
           {!authPage && (
-            <button className="site-menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation">
+            <button aria-expanded={menuOpen} aria-label="Toggle navigation" className="site-menu-toggle" onClick={() => { setAccountMenuPath(null); setNavigationMenuPath(menuOpen ? null : pathname); }} type="button">
               {menuOpen ? <X size={21} /> : <Menu size={21} />}
             </button>
           )}

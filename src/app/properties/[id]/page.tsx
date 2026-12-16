@@ -76,7 +76,7 @@ function PropertyDetailContent() {
               <div className="detail-price"><strong>{formatMoney(listing.price)}</strong><span>{listing.purpose === "sale" ? " asking price" : " / month"}</span></div>
             </div>
             <div className="detail-specs"><span><BedDouble/>{listing.bedrooms} Bedrooms</span><span><Bath/>{listing.bathrooms} Bathrooms</span><span><Building2/>{listing.area}</span></div>
-            <div className="detail-description"><h2>About this property</h2><p>{listing.description}</p><p className="availability-note"><ShieldCheck size={16}/> Availability confirmed {formatDate(listing.verifiedAt ?? listing.createdAt)} · Exact address shared by owner after a viewing is agreed.</p></div>
+            <div className="detail-description"><h2>About this property</h2><p>{listing.description}</p>{listing.landmarks && <p className="property-landmarks"><strong>Nearby landmarks</strong><span>{listing.landmarks}</span></p>}<p className="availability-note"><ShieldCheck size={16}/> Availability confirmed {formatDate(listing.verifiedAt ?? listing.createdAt)} · Exact digital address shared by owner after a viewing is agreed.</p></div>
           </div>
           <aside className="booking-card">
             <span>Request a viewing</span><h3>Interested in this property?</h3>

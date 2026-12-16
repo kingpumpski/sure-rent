@@ -4,12 +4,16 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
-import { makeSureRentId, propertyImages, useSureRent, type Property } from "@/lib/store";
+import { SelectMenu } from "@/components/SelectMenu";
+import { ghanaRegions, makeSureRentId, propertyImages, useSureRent, type Property } from "@/lib/store";
+
+const regionOptions = [{ value: "", label: "Select a region" }, ...ghanaRegions.map((region) => ({ value: region, label: region }))];
 
 export default function NewPropertyPage() {
   const { currentUser, data, updateData, addNotice } = useSureRent();
   const router = useRouter();
   const [error, setError] = useState("");
+  const [region, setRegion] = useState("");
 
   if (!currentUser) return <main className="workspace-page"><div className="empty-state"><strong>Owner sign-in required</strong><span>Sign in or create a property owner account to submit a listing.</span><Link className="primary-button" href="/auth/sign-in?next=/properties/new">Sign in</Link><Link href="/auth/register">Create an owner account</Link></div></main>;
   if (currentUser.role !== "owner") return <main className="workspace-page"><div className="empty-state"><strong>This workspace is for property owners</strong><span>Switch to an owner account to submit a property.</span><Link className="secondary-button" href="/dashboard">Go to dashboard</Link></div></main>;
@@ -20,12 +24,16 @@ export default function NewPropertyPage() {
     setError("");
     const formData = new FormData(event.currentTarget);
     const title = String(formData.get("title") ?? "").trim();
-    const location = String(formData.get("location") ?? "").trim();
+    const digitalAddress = String(formData.get("digitalAddress") ?? "").trim();
+    const town = String(formData.get("town") ?? "").trim();
+    const suburb = String(formData.get("suburb") ?? "").trim();
+    const landmarks = String(formData.get("landmarks") ?? "").trim();
+    const location = [suburb, town, region].filter(Boolean).join(", ");
     const price = Number(formData.get("price"));
     const rooms = Number(formData.get("rooms"));
     const image = String(formData.get("image") ?? "").trim();
-    if (title.length < 5 || location.length < 3 || !Number.isFinite(price) || price <= 0 || !Number.isInteger(rooms) || rooms < 1 || rooms > 100) {
-      setError("Check the property title, location, price and inventory count.");
+    if (title.length < 5 || !ghanaRegions.includes(region) || town.length < 2 || suburb.length < 2 || digitalAddress.length < 4 || landmarks.length < 3 || !Number.isFinite(price) || price <= 0 || !Number.isInteger(rooms) || rooms < 1 || rooms > 100) {
+      setError("Enter the full property address, a valid Ghana region, landmarks, price and inventory count.");
       return;
     }
     if (image) {
@@ -48,6 +56,11 @@ export default function NewPropertyPage() {
       type,
       purpose,
       location,
+      digitalAddress,
+      region,
+      town,
+      suburb,
+      landmarks,
       price,
       bedrooms,
       bathrooms,
@@ -83,14 +96,18 @@ export default function NewPropertyPage() {
     <main className="workspace-page">
       <Link href="/dashboard" className="back-link"><ArrowLeft size={16}/> Owner workspace</Link>
       <div className="workspace-heading"><div><span className="section-kicker">New listing</span><h1>Submit a property</h1><p>All new listings remain private until verification is reviewed.</p></div><span className="role-pill"><ShieldCheck size={14}/> Verification required</span></div>
-      <div className="demo-warning"><strong>Verification is not automatic</strong><span>Do not enter private identity or title documents here. This local prototype cannot verify ownership; a listing must be reviewed through the officer workflow and the review status is demo-only.</span></div>
+      <div className="demo-warning"><strong>Verification is not automatic</strong><span>Digital address details are visible only to you and review officers in this demo. Public listings show the neighbourhood only. Do not enter private identity or title documents; this prototype does not verify ownership or contact a regulator.</span></div>
       <form className="workspace-panel workspace-form property-submit-form" onSubmit={submit}>
         <h2>Property details</h2>
         <div className="form-grid">
           <label>Property title<input name="title" minLength={5} placeholder="e.g. 2 bedroom apartment in Osu" required/></label>
           <label>Property type<select name="type" defaultValue="Apartment"><option>Apartment</option><option>House</option><option>Townhouse</option><option>Duplex</option><option>Shared accommodation</option><option>Hostel</option><option>Commercial</option></select></label>
           <label>Listing purpose<select name="purpose" defaultValue="rent"><option value="rent">For rent</option><option value="lease">For lease</option><option value="sale">For sale</option></select></label>
-          <label>Region, city and neighbourhood<input name="location" minLength={3} placeholder="e.g. Osu, Accra" required/></label>
+          <label>GhanaPost GPS digital address<input name="digitalAddress" minLength={4} maxLength={40} placeholder="e.g. GA-123-4567" required/><small>Shared with authorised SureRent reviewers only, not public search.</small></label>
+          <label>Region<SelectMenu ariaLabel="Property region" options={regionOptions} value={region} onChange={setRegion}/></label>
+          <label>Town / city<input name="town" minLength={2} maxLength={80} placeholder="e.g. Accra" required/></label>
+          <label>Area / suburb<input name="suburb" minLength={2} maxLength={100} placeholder="e.g. Osu" required/></label>
+          <label className="full-field">Important nearby landmarks<textarea name="landmarks" rows={2} minLength={3} maxLength={300} placeholder="Describe useful nearby landmarks, or enter “None nearby”." required/></label>
           <label>Price per room or property (GH₵)<input name="price" type="number" min="1" step="1" placeholder="4500" required/><small>For sale listings, enter the full asking price. For rentals, enter the per-unit monthly rent.</small></label>
           <label>Available rooms / units / beds<input name="rooms" type="number" min="1" max="100" defaultValue="1" required/><small>Inventory is tracked individually; unavailable rooms stay closed.</small></label>
           <label>Bedrooms per property<input name="bedrooms" type="number" min="0" max="30" defaultValue="2" required/></label>

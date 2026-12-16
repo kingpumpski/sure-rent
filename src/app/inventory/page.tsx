@@ -6,7 +6,7 @@ import { BedDouble, Building2, House, ShieldCheck } from "lucide-react";
 import { formatNumber, useSureRent } from "@/lib/store";
 
 export default function InventoryPage() {
-  const { data, currentUser, updateData, addNotice } = useSureRent();
+  const { data, currentUser, updateData, addNotice, announceAvailableProperty } = useSureRent();
   const [message, setMessage] = useState("");
   if (!currentUser) return <main className="workspace-page"><div className="empty-state"><strong>Owner sign-in required</strong><span>Room and bed availability is managed by property owners.</span><Link className="primary-button" href="/auth/sign-in?next=/inventory">Sign in</Link></div></main>;
   if (currentUser.role !== "owner") return <main className="workspace-page"><div className="empty-state"><strong>Owner workspace only</strong><span>Sign in as the property owner to manage inventory.</span><Link className="secondary-button" href="/dashboard">Dashboard</Link></div></main>;
@@ -27,14 +27,16 @@ export default function InventoryPage() {
     if (!property) return;
     const nextUnits = data.units.map((item) => item.id === unitId ? { ...item, status: "vacant" as const, agreementId: undefined } : item);
     const hasVacancy = nextUnits.some((item) => item.propertyId === propertyId && item.status === "vacant");
+    const updatedProperty = { ...property, availability: hasVacancy ? "vacant" as const : "occupied" as const };
     updateData((current) => ({
       ...current,
       units: nextUnits,
       agreements: agreement && agreement.endDate < today
         ? current.agreements.map((item) => item.id === agreement.id ? { ...item, status: "ended" as const } : item)
         : current.agreements,
-      properties: current.properties.map((item) => item.id === propertyId ? { ...item, availability: hasVacancy ? "vacant" : "occupied" } : item),
+      properties: current.properties.map((item) => item.id === propertyId ? updatedProperty : item),
     }));
+    announceAvailableProperty(updatedProperty);
     addNotice(owner.id, "Vacancy confirmed", `${unit.label} at ${property.title} was confirmed vacant.`, "/inventory");
     setMessage(`${unit.label} marked vacant. The public listing is searchable only if its verification is current.`);
   }
@@ -46,12 +48,15 @@ export default function InventoryPage() {
     if (!window.confirm("Cancel this unsigned agreement proposal and release the reserved accommodation?")) return;
     const property = data.properties.find((item) => item.id === propertyId);
     const nextUnits = data.units.map((item) => item.id === unitId ? { ...item, status: "vacant" as const, agreementId: undefined } : item);
+    const hasVacancy = nextUnits.some((item) => item.propertyId === propertyId && item.status === "vacant");
+    const updatedProperty = property ? { ...property, availability: hasVacancy ? "vacant" as const : "occupied" as const } : null;
     updateData((current) => ({
       ...current,
       units: nextUnits,
       agreements: current.agreements.map((item) => item.id === agreement.id ? { ...item, status: "ended" as const } : item),
-      properties: current.properties.map((item) => item.id === propertyId ? { ...item, availability: nextUnits.some((item) => item.propertyId === propertyId && item.status === "vacant") ? "vacant" : "occupied" } : item),
+      properties: current.properties.map((item) => item.id === propertyId && updatedProperty ? updatedProperty : item),
     }));
+    if (updatedProperty) announceAvailableProperty(updatedProperty);
     addNotice(agreement.tenantId, "Agreement proposal withdrawn", `${property?.title ?? "The property owner"} withdrew the unsigned tenancy proposal.`, "/agreements");
     setMessage("Unsigned proposal cancelled and its inventory released.");
   }

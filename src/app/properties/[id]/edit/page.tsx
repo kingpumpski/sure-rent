@@ -4,7 +4,10 @@ import Link from "next/link";
 import { FormEvent, Suspense, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
-import { useSureRent } from "@/lib/store";
+import { SelectMenu } from "@/components/SelectMenu";
+import { ghanaRegions, useSureRent } from "@/lib/store";
+
+const regionOptions = [{ value: "", label: "Select a region" }, ...ghanaRegions.map((region) => ({ value: region, label: region }))];
 
 export default function EditPropertyPage() {
   return <Suspense fallback={<main className="workspace-page"><p>Loading property details…</p></main>}><EditPropertyContent/></Suspense>;
@@ -16,6 +19,8 @@ function EditPropertyContent() {
   const propertyId = decodeURIComponent(params.id);
   const property = useMemo(() => data.properties.find((item) => item.id === propertyId), [data.properties, propertyId]);
   const [message, setMessage] = useState("");
+  const [regionSelection, setRegionSelection] = useState<{ propertyId: string; value: string } | null>(null);
+  const region = regionSelection?.propertyId === propertyId ? regionSelection.value : property?.region ?? "";
 
   if (!currentUser) return <main className="workspace-page"><div className="empty-state"><strong>Owner sign-in required</strong><Link className="primary-button" href={`/auth/sign-in?next=/properties/${encodeURIComponent(propertyId)}/edit`}>Sign in</Link></div></main>;
   const owner = currentUser;
@@ -27,11 +32,15 @@ function EditPropertyContent() {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     const title = String(formData.get("title") ?? "").trim();
-    const location = String(formData.get("location") ?? "").trim();
+    const digitalAddress = String(formData.get("digitalAddress") ?? "").trim();
+    const town = String(formData.get("town") ?? "").trim();
+    const suburb = String(formData.get("suburb") ?? "").trim();
+    const landmarks = String(formData.get("landmarks") ?? "").trim();
+    const location = [suburb, town, region].filter(Boolean).join(", ");
     const description = String(formData.get("description") ?? "").trim();
     const price = Number(formData.get("price"));
-    if (title.length < 5 || location.length < 3 || description.length < 20 || !Number.isFinite(price) || price <= 0) {
-      setMessage("Enter a valid title, location, price and property description.");
+    if (title.length < 5 || !ghanaRegions.includes(region) || town.length < 2 || suburb.length < 2 || digitalAddress.length < 4 || landmarks.length < 3 || description.length < 20 || !Number.isFinite(price) || price <= 0) {
+      setMessage("Enter a valid Ghana address, landmarks, title, price and property description.");
       return;
     }
     updateData((current) => ({
@@ -43,6 +52,11 @@ function EditPropertyContent() {
         ...item,
         title,
         location,
+        digitalAddress,
+        region,
+        town,
+        suburb,
+        landmarks,
         description,
         price,
         verification: "pending" as const,
@@ -76,7 +90,11 @@ function EditPropertyContent() {
       <div className="demo-warning"><strong>Changes trigger verification</strong><span>Editing core listing details withdraws the public listing until an officer reviews the changed information.</span></div>
       <form className="workspace-panel workspace-form" onSubmit={save}>
         <label>Property title<input name="title" defaultValue={property.title} minLength={5} required/></label>
-        <label>Location<input name="location" defaultValue={property.location} minLength={3} required/></label>
+        <label>GhanaPost GPS digital address<input name="digitalAddress" defaultValue={property.digitalAddress ?? ""} minLength={4} maxLength={40} required/><small>Shared with you and authorised review officers only.</small></label>
+        <label>Region<SelectMenu ariaLabel="Property region" options={regionOptions} value={region} onChange={(value) => setRegionSelection({ propertyId, value })}/></label>
+        <label>Town / city<input name="town" defaultValue={property.town ?? ""} minLength={2} maxLength={80} required/></label>
+        <label>Area / suburb<input name="suburb" defaultValue={property.suburb ?? ""} minLength={2} maxLength={100} required/></label>
+        <label>Important nearby landmarks<textarea name="landmarks" defaultValue={property.landmarks ?? ""} rows={2} minLength={3} maxLength={300} required/></label>
         <label>{property.purpose === "sale" ? "Asking price (GH₵)" : "Price (GH₵)"}<input name="price" type="number" min="1" defaultValue={property.price || data.units.find((unit) => unit.propertyId === property.id)?.price || ""} required/></label>
         <label>Description<textarea name="description" rows={6} defaultValue={property.description} minLength={20} maxLength={2000} required/></label>
         {message && <p className="form-feedback" role="status">{message}</p>}
