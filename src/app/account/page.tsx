@@ -1,0 +1,68 @@
+"use client";
+
+import Link from "next/link";
+import { FormEvent, useState } from "react";
+import { Heart, ShieldCheck, UserRound } from "lucide-react";
+import { PropertyCard } from "@/components/PropertyCard";
+import { useSureRent } from "@/lib/store";
+
+export default function AccountPage() {
+  const { data, currentUser, updateData, addNotice } = useSureRent();
+  const [message, setMessage] = useState("");
+
+  if (!currentUser) {
+    return <main className="workspace-page"><section className="empty-state"><UserRound size={30}/><strong>Sign in to manage your account</strong><span>Your profile and saved homes are connected to your demo account.</span><Link className="primary-button" href="/auth/sign-in?next=/account">Sign in</Link></section></main>;
+  }
+  const user = currentUser;
+  const savedProperties = data.properties.filter((property) => data.favorites.some((favorite) => favorite.userId === user.id && favorite.propertyId === property.id));
+
+  function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const name = String(formData.get("name") ?? "").trim();
+    const email = String(formData.get("email") ?? "").trim().toLowerCase();
+    const phone = String(formData.get("phone") ?? "").trim();
+    if (name.length < 2 || !email.includes("@") || phone.length < 6) {
+      setMessage("Enter a valid name, email and phone number.");
+      return;
+    }
+    if (data.users.some((existing) => existing.id !== user.id && existing.email.toLowerCase() === email)) {
+      setMessage("That email address is already associated with another local profile.");
+      return;
+    }
+    updateData((current) => ({ ...current, users: current.users.map((item) => item.id === user.id ? { ...item, name, email, phone } : item) }));
+    addNotice(user.id, "Account profile updated", "Your profile details were updated in this browser.", "/account");
+    setMessage("Profile saved.");
+  }
+
+  return (
+    <main className="workspace-page">
+      <div className="workspace-heading"><div><span className="section-kicker">Account settings</span><h1>Your account</h1><p>Manage your profile, role and saved properties.</p></div><span className="role-pill"><ShieldCheck size={14}/>{user.role}</span></div>
+      <div className="account-layout">
+        <section className="workspace-panel">
+          <div className="workspace-panel-heading"><UserRound size={18}/><div><h2>Personal details</h2><p>Keep your contact details up to date.</p></div></div>
+          <form className="workspace-form" onSubmit={saveProfile}>
+            <label>Full name<input name="name" defaultValue={user.name} required minLength={2}/></label>
+            <label>Email address<input name="email" type="email" defaultValue={user.email} required/></label>
+            <label>Phone number<input name="phone" type="tel" defaultValue={user.phone} required/></label>
+            <label>Account role<input value={user.role === "owner" ? "Property owner" : user.role === "officer" ? "Review officer" : "Property seeker"} readOnly/></label>
+            {message && <p className="form-feedback" role="status">{message}</p>}
+            <button type="submit" className="primary-button">Save changes</button>
+          </form>
+          <div className="demo-warning account-warning"><strong>Local demo account</strong><span>Profile and saved-property data are stored only in this browser. This prototype does not provide production authentication or secure identity verification.</span></div>
+        </section>
+        <aside className="workspace-panel account-shortcuts">
+          <h2>Quick links</h2>
+          <Link href="/notifications">Notifications <span>{data.notifications.filter((notice) => notice.userId === user.id && !notice.readAt).length} unread</span></Link>
+          <Link href="/agreements">Tenancy agreements <span>{data.agreements.filter((agreement) => agreement.ownerId === user.id || agreement.tenantId === user.id).length}</span></Link>
+          <Link href="/complaints">My reports <span>{data.complaints.filter((complaint) => complaint.userId === user.id).length}</span></Link>
+          {user.role === "owner" && <Link href="/inventory">Room & bed inventory <span>Manage</span></Link>}
+          {user.role === "officer" && <Link href="/review">Verification queue <span>{data.properties.filter((property) => property.verification === "pending").length} pending</span></Link>}
+        </aside>
+      </div>
+      <section className="saved-properties"><div className="section-heading"><div><span className="section-kicker"><Heart size={13}/>Saved by you</span><h2>Saved properties</h2></div></div>
+        {savedProperties.length ? <div className="property-grid">{savedProperties.map((property) => <PropertyCard key={property.id} property={property}/>)}</div> : <div className="empty-state compact"><Heart size={24}/><strong>No saved properties yet</strong><span>Save a vacant home from search to find it here.</span><Link href="/properties" className="secondary-button">Browse properties</Link></div>}
+      </section>
+    </main>
+  );
+}

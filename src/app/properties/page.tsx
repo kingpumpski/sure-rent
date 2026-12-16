@@ -1,67 +1,92 @@
 "use client";
 
 import Link from "next/link";
-import { Bath, BedDouble, Building2, Heart, House, MapPin, Search, SlidersHorizontal } from "lucide-react";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { House, MapPin, Search, X } from "lucide-react";
+import { FormEvent, startTransition, useEffect, useMemo, useState } from "react";
+import { PropertyCard } from "@/components/PropertyCard";
+import { formatNumber, isSearchable, type Property, useSureRent } from "@/lib/store";
 
-const listings = [
-  ["Modern 3 Bedroom Apartment","East Legon, Accra","GH₵4,500","3","3","1,850 sq ft","https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=85"],
-  ["Luxury 4 Bedroom Townhouse","Cantonments, Accra","GH₵8,000","4","4","3,200 sq ft","https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=85"],
-  ["Premium 2 Bedroom Apartment","Airport Residential","GH₵6,200","2","2","1,400 sq ft","https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=900&q=85"],
-  ["Furnished 1 Bedroom Apartment","Osu, Accra","GH₵3,800","1","1","900 sq ft","https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=900&q=85"],
-  ["Contemporary Family House","Trasacco Valley","GH₵12,500","5","5","4,100 sq ft","https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde?auto=format&fit=crop&w=900&q=85"],
-  ["Spacious 3 Bedroom Duplex","Labone, Accra","GH₵5,600","3","3","2,100 sq ft","https://images.unsplash.com/photo-1600607688969-a5bfcd646154?auto=format&fit=crop&w=900&q=85"],
-];
+type Filters = { location: string; type: string; price: string; bedrooms: string; purpose: string };
+
+function getInitialFilters(): Filters {
+  const query = new URLSearchParams(window.location.search);
+  return {
+    location: query.get("location") ?? "",
+    type: query.get("type") ?? "",
+    price: query.get("price") ?? "",
+    bedrooms: query.get("bedrooms") ?? "",
+    purpose: query.get("purpose") ?? "rent",
+  };
+}
 
 export default function PropertiesPage() {
-  const [saved, setSaved] = useState<number[]>([]);
+  const { data } = useSureRent();
+  const router = useRouter();
+  const [filters, setFilters] = useState<Filters>({ location: "", type: "", price: "", bedrooms: "", purpose: "rent" });
+  const [sort, setSort] = useState("recommended");
+  useEffect(() => {
+    startTransition(() => setFilters(getInitialFilters()));
+  }, []);
+  const results = useMemo(() => {
+    const filtered = data.properties.filter((property) => {
+      if (!isSearchable(property, data.units)) return false;
+      if (filters.purpose === "commercial" && property.type.toLowerCase() !== "commercial") return false;
+      if (filters.purpose !== "commercial" && property.purpose !== filters.purpose) return false;
+      if (filters.location && !property.location.toLowerCase().includes(filters.location.toLowerCase())) return false;
+      if (filters.type && property.type.toLowerCase() !== filters.type.toLowerCase()) return false;
+      if (filters.bedrooms && property.bedrooms < Number(filters.bedrooms)) return false;
+      if (filters.price) {
+        const [min, max] = filters.price.split("-").map(Number);
+        if (property.price < min || property.price > max) return false;
+      }
+      return true;
+    });
+    return filtered.sort((a, b) => sort === "price-low" ? a.price - b.price : sort === "price-high" ? b.price - a.price : 0);
+  }, [data.properties, data.units, filters, sort]);
+
+  function applyFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const query = new URLSearchParams();
+    Object.entries(filters).forEach(([key, value]) => { if (value) query.set(key, value); });
+    router.replace(`/properties${query.size ? `?${query.toString()}` : ""}`);
+  }
+
+  function clearFilters() {
+    setFilters({ location: "", type: "", price: "", bedrooms: "", purpose: "rent" });
+    router.replace("/properties");
+  }
+
+  const availableMapItems: Property[] = results.slice(0, 6);
 
   return (
     <main className="listing-page">
-      <header className="listing-header">
-        <Link href="/" className="brand"><span className="brand-mark"><House size={20} /></span><span>Sure<span>Rent</span></span></Link>
-        <nav><Link href="/properties" className="active">Buy</Link><Link href="/properties">Rent</Link><Link href="/properties">Sell</Link></nav>
-        <div><Link href="/" className="outline-button">Home</Link><Link href="/dashboard" className="green-button">Dashboard</Link></div>
-      </header>
-
-      <section className="listing-toolbar">
-        <div className="listing-search">
-          <MapPin size={18} />
-          <input defaultValue="Accra, Ghana" aria-label="Location" />
-        </div>
-        <button>Property type <span>⌄</span></button>
-        <button>Price range <span>⌄</span></button>
-        <button>Bedrooms <span>⌄</span></button>
-        <button className="filter-button"><SlidersHorizontal size={16} /> Filters</button>
-        <button className="listing-search-button"><Search size={18} /></button>
-      </section>
+      <form className="listing-toolbar" onSubmit={applyFilters}>
+        <label className="listing-search"><MapPin size={18}/><input value={filters.location} onChange={(event) => setFilters({ ...filters, location: event.target.value })} placeholder="Area, city or region" aria-label="Location"/></label>
+        <label className="toolbar-select"><span>Looking to</span><select value={filters.purpose} onChange={(event) => setFilters({ ...filters, purpose: event.target.value })}><option value="rent">Rent</option><option value="sale">Buy</option><option value="commercial">Commercial</option></select></label>
+        <label className="toolbar-select"><span>Property type</span><select value={filters.type} onChange={(event) => setFilters({ ...filters, type: event.target.value })}><option value="">All types</option><option>Apartment</option><option>House</option><option>Townhouse</option><option>Duplex</option></select></label>
+        <label className="toolbar-select"><span>Price range</span><select value={filters.price} onChange={(event) => setFilters({ ...filters, price: event.target.value })}><option value="">Any price</option><option value="0-2000">Under GH₵2,000</option><option value="2000-5000">GH₵2,000–5,000</option><option value="5000-100000000">Above GH₵5,000</option></select></label>
+        <label className="toolbar-select"><span>Min bedrooms</span><select value={filters.bedrooms} onChange={(event) => setFilters({ ...filters, bedrooms: event.target.value })}><option value="">Any</option><option value="1">1+</option><option value="2">2+</option><option value="3">3+</option><option value="4">4+</option></select></label>
+        <label className="toolbar-select"><span>Sort by</span><select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recommended">Recommended</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label>
+        <button className="listing-search-button" aria-label="Search"><Search size={18}/></button>
+      </form>
 
       <section className="listing-content">
         <div className="listing-results">
-          <div className="results-heading"><div><span>Properties in Accra</span><strong>1,248 properties found</strong></div><button>Most relevant <span>⌄</span></button></div>
-          <div className="property-grid listing-grid">
-            {listings.map((item, index) => (
-              <article className="property-card" key={item[0]}>
-                <div className="property-image" style={{backgroundImage:`url(${item[6]})`}}>
-                  <span className="property-tag">Verified</span>
-                  <button className={saved.includes(index)?"favorite active":"favorite"} onClick={() => setSaved(current => current.includes(index) ? current.filter(i => i !== index) : [...current,index])}>
-                    <Heart size={17} fill={saved.includes(index)?"currentColor":"none"} />
-                  </button>
-                </div>
-                <div className="property-body">
-                  <h3>{item[0]}</h3>
-                  <p className="property-location"><MapPin size={15}/>{item[1]}</p>
-                  <div className="property-meta"><span><BedDouble size={16}/>{item[3]} Beds</span><span><Bath size={16}/>{item[4]} Baths</span><span><Building2 size={16}/>{item[5]}</span></div>
-                  <div className="property-footer"><div><strong>{item[2]}</strong><span>/month</span></div><Link href={`/properties/${index+1}`} className="details-link">View details</Link></div>
-                </div>
-              </article>
-            ))}
+          <div className="results-heading">
+            <div><span>Verified and vacant only</span><strong>{results.length} available {results.length === 1 ? "property" : "properties"}</strong></div>
+            <button type="button" className="clear-filter-button" onClick={clearFilters}><X size={14}/> Clear filters</button>
           </div>
+          {results.length ? (
+            <div className="property-grid listing-grid">{results.map((property) => <PropertyCard property={property} key={property.id}/>)}</div>
+          ) : (
+            <div className="empty-state"><House size={28}/><strong>No verified vacant properties match</strong><span>Occupied and unverified accommodation is intentionally excluded from search.</span><button className="secondary-button" onClick={clearFilters}>Clear search filters</button></div>
+          )}
         </div>
-        <aside className="map-panel">
-          <div className="map-watermark">Accra</div>
-          <div className="map-road road-one"></div><div className="map-road road-two"></div><div className="map-road road-three"></div>
-          {["GH₵4.5k","GH₵8k","GH₵6.2k","GH₵3.8k","GH₵12k","GH₵5.6k"].map((price,index) => <span className={`map-price map-price-${index+1}`} key={price}>{price}</span>)}
+        <aside className="map-panel" aria-label="Illustrative map of search results">
+          <div className="map-watermark">{filters.location || "Ghana"}</div><div className="map-road road-one"/><div className="map-road road-two"/><div className="map-road road-three"/>
+          {availableMapItems.map((property, index) => <Link href={`/properties/${property.id}`} className={`map-price map-price-${index + 1}`} key={property.id} aria-label={`${property.title}, GH₵${formatNumber(property.price)}`}>GH₵{formatNumber(property.price)}</Link>)}
+          {!availableMapItems.length && <span className="map-empty">No available listings in this area</span>}
         </aside>
       </section>
     </main>

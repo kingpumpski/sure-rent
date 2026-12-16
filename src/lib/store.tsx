@@ -1,0 +1,462 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+
+export type Role = "owner" | "tenant" | "officer";
+export type VerificationStatus = "pending" | "verified" | "rejected" | "suspended";
+export type Availability = "vacant" | "reserved" | "occupied";
+export type ListingPurpose = "rent" | "sale" | "lease";
+
+export type User = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  role: Role;
+  createdAt: string;
+};
+
+export type Property = {
+  id: string;
+  ownerId: string;
+  title: string;
+  type: string;
+  purpose: ListingPurpose;
+  location: string;
+  price: number;
+  bedrooms: number;
+  bathrooms: number;
+  area: string;
+  image: string;
+  description: string;
+  verification: VerificationStatus;
+  availability: Availability;
+  createdAt: string;
+  updatedAt?: string;
+  availableFrom?: string;
+  verifiedAt?: string;
+  reviewNote?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+};
+
+export type Notice = {
+  id: string;
+  userId: string;
+  title: string;
+  message: string;
+  href: string;
+  createdAt: string;
+  readAt?: string;
+};
+
+export type Agreement = {
+  id: string;
+  propertyId: string;
+  unitId: string;
+  ownerId: string;
+  tenantId: string;
+  ownerName: string;
+  tenantName: string;
+  monthlyRent: number;
+  deposit: number;
+  startDate: string;
+  endDate: string;
+  terms: string;
+  ownerSignature: string;
+  tenantSignature: string;
+  status: "pending_tenant" | "signed" | "ended";
+  createdAt: string;
+};
+
+export type Complaint = {
+  id: string;
+  userId: string;
+  propertyId?: string;
+  category: string;
+  description: string;
+  status: "Open" | "Under review" | "Resolved";
+  createdAt: string;
+  history: { status: "Open" | "Under review" | "Resolved"; actorId: string; note: string; at: string }[];
+};
+
+export type ViewingRequest = {
+  id: string;
+  propertyId: string;
+  requesterId: string;
+  ownerId: string;
+  preferredDate: string;
+  message: string;
+  status: "Requested" | "Confirmed" | "Declined";
+  createdAt: string;
+};
+
+export type SavedFavorite = {
+  userId: string;
+  propertyId: string;
+  createdAt: string;
+};
+
+export type AccommodationUnit = {
+  id: string;
+  propertyId: string;
+  label: string;
+  kind: "home" | "unit" | "room" | "bed";
+  price: number;
+  status: Availability;
+  agreementId?: string;
+};
+
+export type SureRentData = {
+  users: User[];
+  currentUserId: string | null;
+  properties: Property[];
+  units: AccommodationUnit[];
+  notifications: Notice[];
+  agreements: Agreement[];
+  complaints: Complaint[];
+  viewings: ViewingRequest[];
+  favorites: SavedFavorite[];
+};
+
+const STORAGE_KEY = "surerent.local-demo.v1";
+const DEMO_CREATED_AT = "2026-01-01T00:00:00.000Z";
+const propertyImages = [
+  "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=85",
+  "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=85",
+  "https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=900&q=85",
+  "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=900&q=85",
+  "https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde?auto=format&fit=crop&w=900&q=85",
+  "https://images.unsplash.com/photo-1600607688969-a5bfcd646154?auto=format&fit=crop&w=900&q=85",
+];
+
+const today = () => new Date().toISOString();
+const makeId = (prefix: string) =>
+  `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+
+function createInitialData(): SureRentData {
+  const users: User[] = [
+    { id: "demo-owner", name: "Kofi Asante", email: "owner@surerent.demo", phone: "+233 55 000 0000", role: "owner", createdAt: DEMO_CREATED_AT },
+    { id: "demo-tenant", name: "Ama Mensah", email: "tenant@surerent.demo", phone: "+233 24 000 0000", role: "tenant", createdAt: DEMO_CREATED_AT },
+    { id: "demo-officer", name: "Akosua Owusu", email: "officer@surerent.demo", phone: "+233 20 000 0000", role: "officer", createdAt: DEMO_CREATED_AT },
+  ];
+  const rows = [
+    ["Modern 3 Bedroom Apartment", "Apartment", "East Legon, Accra", 4500, 3, 3, "1,850 sq ft"],
+    ["Luxury 4 Bedroom Townhouse", "Townhouse", "Cantonments, Accra", 8000, 4, 4, "3,200 sq ft"],
+    ["Premium 2 Bedroom Apartment", "Apartment", "Airport Residential, Accra", 6200, 2, 2, "1,400 sq ft"],
+    ["Furnished 1 Bedroom Apartment", "Apartment", "Osu, Accra", 3800, 1, 1, "900 sq ft"],
+    ["Contemporary Family House", "House", "Trasacco Valley, Accra", 12500, 5, 5, "4,100 sq ft"],
+    ["Spacious 3 Bedroom Duplex", "Duplex", "Labone, Accra", 5600, 3, 3, "2,100 sq ft"],
+  ] as const;
+  const properties: Property[] = rows.map((row, index) => ({
+    id: `SR-ACC-${String(index + 1).padStart(4, "0")}`,
+    ownerId: "demo-owner",
+    title: row[0],
+    type: row[1],
+    purpose: "rent",
+    location: row[2],
+    price: row[3],
+    bedrooms: row[4],
+    bathrooms: row[5],
+    area: row[6],
+    image: propertyImages[index],
+    description: "A well-maintained property in a convenient neighbourhood. Contact the verified owner to arrange a viewing and confirm current availability.",
+    verification: "verified",
+    availability: index === 5 ? "occupied" : "vacant",
+    createdAt: DEMO_CREATED_AT,
+    verifiedAt: DEMO_CREATED_AT,
+  }));
+  const units: AccommodationUnit[] = properties.map((property) => ({
+      id: `${property.id}-home`,
+      propertyId: property.id,
+      label: property.type === "Apartment" ? "Entire apartment" : "Entire property",
+      kind: "home" as const,
+      price: property.price,
+      status: property.availability,
+    }));
+  return {
+    users,
+    currentUserId: null,
+    properties,
+    units,
+    notifications: [
+      { id: "notice-demo-1", userId: "demo-owner", title: "Welcome to SureRent", message: "Your local demo owner workspace is ready. New properties require an officer review before they can be listed.", href: "/dashboard", createdAt: DEMO_CREATED_AT },
+      { id: "notice-demo-2", userId: "demo-officer", title: "Verification queue ready", message: "Review pending owner submissions before they appear in property search.", href: "/review", createdAt: DEMO_CREATED_AT },
+    ],
+    agreements: [],
+    complaints: [],
+    viewings: [],
+    favorites: [],
+  };
+}
+
+const serverSnapshot = createInitialData();
+let storeSnapshot = serverSnapshot;
+let storeHydrated = false;
+const storeListeners = new Set<() => void>();
+
+function notifyStoreListeners() {
+  storeListeners.forEach((listener) => listener());
+}
+
+function readStoredData(): SureRentData {
+  const saved = window.localStorage.getItem(STORAGE_KEY);
+  if (!saved) return storeSnapshot;
+  const parsed = JSON.parse(saved) as Partial<SureRentData>;
+  const initial = createInitialData();
+  const properties = (Array.isArray(parsed.properties) ? parsed.properties : initial.properties).map((property) => ({
+    ...property,
+    purpose: property.purpose || "rent",
+  }));
+  const savedUnits = Array.isArray(parsed.units) ? parsed.units : [];
+  const favorites = Array.isArray(parsed.favorites)
+    ? parsed.favorites.filter((favorite): favorite is SavedFavorite =>
+      typeof favorite === "object" &&
+      favorite !== null &&
+      "userId" in favorite &&
+      "propertyId" in favorite &&
+      "createdAt" in favorite,
+    )
+    : [];
+  const units: AccommodationUnit[] = savedUnits.length
+    ? savedUnits
+    : properties.map((property) => ({
+      id: `${property.id}-legacy-unit`,
+      propertyId: property.id,
+      label: property.type === "Apartment" ? "Entire apartment" : "Entire property",
+      kind: "home" as const,
+      price: property.price,
+      status: property.availability,
+    }));
+  return {
+    ...initial,
+    ...parsed,
+    users: Array.isArray(parsed.users) && parsed.users.length ? parsed.users : initial.users,
+    properties,
+    units,
+    notifications: Array.isArray(parsed.notifications) ? parsed.notifications : initial.notifications,
+    agreements: Array.isArray(parsed.agreements) ? parsed.agreements : [],
+    complaints: Array.isArray(parsed.complaints) ? parsed.complaints.map((complaint) => ({
+      ...complaint,
+      history: Array.isArray(complaint.history) ? complaint.history : [{ status: complaint.status, actorId: complaint.userId, note: "Report submitted.", at: complaint.createdAt }],
+    })) : [],
+    viewings: Array.isArray(parsed.viewings) ? parsed.viewings : [],
+    favorites,
+  };
+}
+
+function syncFromAnotherTab(event: StorageEvent) {
+  if (event.key !== STORAGE_KEY) return;
+  try {
+    storeSnapshot = event.newValue ? readStoredData() : createInitialData();
+    notifyStoreListeners();
+  } catch (error) {
+    console.error("Could not sync SureRent data between tabs.", error);
+  }
+}
+
+function subscribeToStore(listener: () => void) {
+  storeListeners.add(listener);
+  window.addEventListener("storage", syncFromAnotherTab);
+  return () => {
+    storeListeners.delete(listener);
+    window.removeEventListener("storage", syncFromAnotherTab);
+  };
+}
+
+const getStoreSnapshot = () => storeSnapshot;
+const getHydrationSnapshot = () => storeHydrated;
+const getServerDataSnapshot = () => serverSnapshot;
+const getServerHydrationSnapshot = () => false;
+
+type StoreContextValue = {
+  data: SureRentData;
+  hydrated: boolean;
+  currentUser: User | null;
+  updateData: (updater: (current: SureRentData) => SureRentData) => void;
+  addNotice: (userId: string, title: string, message: string, href?: string) => void;
+  signIn: (user: User) => void;
+  signOut: () => void;
+};
+
+const StoreContext = createContext<StoreContextValue | null>(null);
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const data = useSyncExternalStore(subscribeToStore, getStoreSnapshot, getServerDataSnapshot);
+  const hydrated = useSyncExternalStore(subscribeToStore, getHydrationSnapshot, getServerHydrationSnapshot);
+
+  useEffect(() => {
+    if (storeHydrated) return;
+    try {
+      storeSnapshot = readStoredData();
+    } catch (error) {
+      console.error("Could not read SureRent local demo data.", error);
+    }
+    storeHydrated = true;
+    notifyStoreListeners();
+  }, []);
+
+  const updateData = useCallback((updater: (current: SureRentData) => SureRentData) => {
+    const updated = updater(storeSnapshot);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    } catch (error) {
+      console.error("Could not save SureRent local demo data.", error);
+      throw new Error("Your browser could not save this change. Check available local storage and try again.");
+    }
+    storeSnapshot = updated;
+    storeHydrated = true;
+    notifyStoreListeners();
+  }, []);
+
+  const addNotice = useCallback((userId: string, title: string, message: string, href = "/notifications") => {
+    updateData((current) => ({
+      ...current,
+      notifications: [
+        { id: makeId("N"), userId, title, message, href, createdAt: today() },
+        ...current.notifications,
+      ],
+    }));
+  }, [updateData]);
+
+  const signIn = useCallback((user: User) => {
+    updateData((current) => ({
+      ...current,
+      users: current.users.some((existing) => existing.id === user.id)
+        ? current.users
+        : [...current.users, user],
+      currentUserId: user.id,
+    }));
+  }, [updateData]);
+
+  const signOut = useCallback(() => {
+    updateData((current) => ({ ...current, currentUserId: null }));
+  }, [updateData]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const now = new Date();
+    const todayDate = now.toISOString().slice(0, 10);
+    const unstarted = data.agreements
+      .filter((agreement) => agreement.status === "signed" && agreement.startDate > todayDate)
+      .sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
+    const needsActivation = data.agreements.some((agreement) =>
+      agreement.status === "signed" &&
+      agreement.startDate <= todayDate &&
+      data.units.some((unit) => unit.id === agreement.unitId && unit.status === "reserved"),
+    );
+    if (!unstarted && !needsActivation) return;
+    let timer: number;
+    const activateDueAgreements = () => {
+      const date = new Date().toISOString().slice(0, 10);
+      const activating = storeSnapshot.agreements.filter((agreement) =>
+        agreement.status === "signed" &&
+        agreement.startDate <= date &&
+        storeSnapshot.units.some((unit) => unit.id === agreement.unitId && unit.status === "reserved"),
+      );
+      if (!activating.length) {
+        timer = window.setTimeout(activateDueAgreements, 24 * 60 * 60 * 1000);
+        return;
+      }
+      updateData((current) => {
+        const dueUnitIds = new Set(activating.map((agreement) => agreement.unitId));
+        const units = current.units.map((unit) => dueUnitIds.has(unit.id) ? { ...unit, status: "occupied" as const } : unit);
+        const propertyIds = new Set(activating.map((agreement) => agreement.propertyId));
+        return {
+          ...current,
+          units,
+          properties: current.properties.map((property) => {
+            if (!propertyIds.has(property.id)) return property;
+            const propertyUnits = units.filter((unit) => unit.propertyId === property.id);
+            return {
+              ...property,
+              availability: propertyUnits.some((unit) => unit.status === "vacant")
+                ? "vacant" as const
+                : propertyUnits.some((unit) => unit.status === "reserved")
+                  ? "reserved" as const
+                  : "occupied" as const,
+            };
+          }),
+        };
+      });
+      activating.forEach((agreement) => {
+        addNotice(agreement.ownerId, "Tenancy period started", `The agreed term for ${agreement.id} has started.`, `/agreements/${agreement.id}`);
+        addNotice(agreement.tenantId, "Tenancy period started", `Your agreed term for ${agreement.id} has started.`, `/agreements/${agreement.id}`);
+      });
+    };
+    const untilStart = unstarted
+      ? Math.max(0, new Date(`${unstarted.startDate}T00:00:00`).getTime() - now.getTime())
+      : 0;
+    timer = window.setTimeout(activateDueAgreements, Math.min(untilStart, 24 * 60 * 60 * 1000));
+    return () => window.clearTimeout(timer);
+  }, [data.agreements, data.units, hydrated, updateData, addNotice]);
+
+  const currentUser = useMemo(
+    () => data.users.find((user) => user.id === data.currentUserId) ?? null,
+    [data.currentUserId, data.users],
+  );
+  const value = useMemo(
+    () => ({ data, hydrated, currentUser, updateData, addNotice, signIn, signOut }),
+    [data, hydrated, currentUser, updateData, addNotice, signIn, signOut],
+  );
+
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+}
+
+export function useSureRent() {
+  const context = useContext(StoreContext);
+  if (!context) throw new Error("useSureRent must be used within StoreProvider");
+  return context;
+}
+
+export function isSearchable(property: Property, units: AccommodationUnit[]) {
+  return property.verification === "verified" &&
+    property.availability === "vacant" &&
+    units.some((unit) => unit.propertyId === property.id && unit.status === "vacant");
+}
+
+export function formatMoney(value: number) {
+  return new Intl.NumberFormat("en-GH", {
+    style: "currency",
+    currency: "GHS",
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
+export function formatNumber(value: number) {
+  return new Intl.NumberFormat("en-GH", { maximumFractionDigits: 0 }).format(value);
+}
+
+export function formatDate(value: string) {
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(value));
+}
+
+export function formatDateTime(value: string) {
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "UTC",
+  }).format(new Date(value));
+}
+
+export function makeSureRentId(prefix: string) {
+  return makeId(prefix);
+}
+
+export { propertyImages };

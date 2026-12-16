@@ -1,37 +1,91 @@
+"use client";
+
 import Link from "next/link";
-import { ArrowLeft, Bath, BedDouble, Heart, House, MapPin, ShieldCheck } from "lucide-react";
+import { Suspense } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { ArrowLeft, Bath, BedDouble, Building2, CalendarDays, Heart, MapPin, ShieldCheck } from "lucide-react";
+import { FormEvent, useMemo, useState } from "react";
+import { formatDate, formatMoney, isSearchable, makeSureRentId, useSureRent } from "@/lib/store";
 
 export default function PropertyDetailPage() {
+  return <Suspense fallback={<main className="detail-content"><p>Loading property details…</p></main>}><PropertyDetailContent/></Suspense>;
+}
+
+function PropertyDetailContent() {
+  const params = useParams<{ id: string }>();
+  const id = decodeURIComponent(params.id);
+  const { data, currentUser, updateData, addNotice } = useSureRent();
+  const router = useRouter();
+  const property = useMemo(() => data.properties.find((item) => item.id === id), [data.properties, id]);
+  const [preferredDate, setPreferredDate] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const saved = Boolean(property && currentUser && data.favorites.some((favorite) => favorite.userId === currentUser.id && favorite.propertyId === property.id));
+
+  if (!property || !isSearchable(property, data.units)) {
+    return <main className="detail-content"><div className="empty-state"><ShieldCheck size={30}/><strong>This accommodation is not available</strong><span>Only verified and confirmed vacant properties can be viewed or enquired about.</span><Link className="secondary-button" href="/properties">Return to available properties</Link></div></main>;
+  }
+
+  const listing = property;
+  const owner = data.users.find((user) => user.id === listing.ownerId);
+
+  function toggleFavorite() {
+    if (!currentUser) { router.push(`/auth/sign-in?next=/properties/${encodeURIComponent(id)}`); return; }
+    const userId = currentUser.id;
+    updateData((current) => ({ ...current, favorites: saved
+      ? current.favorites.filter((favorite) => favorite.userId !== userId || favorite.propertyId !== id)
+      : [...current.favorites, { userId, propertyId: id, createdAt: new Date().toISOString() }] }));
+  }
+
+  function requestViewing(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!currentUser) { router.push(`/auth/sign-in?next=/properties/${encodeURIComponent(id)}`); return; }
+    if (currentUser.role !== "tenant") { setFeedback("Sign in with a seeker account to request a viewing."); return; }
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const viewing = {
+      id: makeSureRentId("VIEW"),
+      propertyId: listing.id,
+      requesterId: currentUser.id,
+      ownerId: listing.ownerId,
+      preferredDate,
+      message: String(formData.get("message") ?? "").trim(),
+      status: "Requested" as const,
+      createdAt: new Date().toISOString(),
+    };
+    updateData((current) => ({ ...current, viewings: [viewing, ...current.viewings] }));
+    addNotice(listing.ownerId, "New viewing request", `${currentUser.name} requested a viewing of ${listing.title}.`, "/dashboard");
+    setFeedback("Viewing request sent to the property owner.");
+    form.reset();
+  }
+
   return (
     <main className="detail-page">
-      <header className="listing-header">
-        <Link href="/" className="brand"><span className="brand-mark"><House size={20}/></span><span>Sure<span>Rent</span></span></Link>
-        <nav><Link href="/properties">Buy</Link><Link href="/properties" className="active">Rent</Link><Link href="/properties">Sell</Link></nav>
-        <div><Link href="/dashboard" className="outline-button">Sign In</Link><Link href="/dashboard" className="green-button">Dashboard</Link></div>
-      </header>
       <section className="detail-content">
-        <Link href="/properties" className="back-link"><ArrowLeft size={16}/> Back to properties</Link>
+        <Link href="/properties" className="back-link"><ArrowLeft size={16}/> Back to available properties</Link>
         <div className="detail-layout">
           <div className="detail-main">
-            <div className="detail-image">
-              <button><Heart size={18}/></button>
-              <span><ShieldCheck size={15}/> Verified property</span>
+            <div className="detail-image" style={{ backgroundImage: `url(${listing.image})` }}>
+              <button onClick={toggleFavorite} aria-label={saved ? "Remove from saved" : "Save property"}><Heart size={18} fill={saved ? "currentColor" : "none"}/></button>
+              <span><ShieldCheck size={15}/> Verified · Vacant</span>
             </div>
             <div className="detail-info">
-              <div><span className="detail-kicker">Apartment for rent</span><h1>Modern 3 Bedroom Apartment</h1><p><MapPin size={16}/> East Legon, Accra, Ghana</p></div>
-              <div className="detail-price"><strong>GH₵4,500</strong><span>/ month</span></div>
+              <div><span className="detail-kicker">{listing.type} {listing.purpose === "sale" ? "for sale" : listing.purpose === "lease" ? "for lease" : "for rent"}</span><h1>{listing.title}</h1><p><MapPin size={16}/>{listing.location}</p></div>
+              <div className="detail-price"><strong>{formatMoney(listing.price)}</strong><span>{listing.purpose === "sale" ? " asking price" : " / month"}</span></div>
             </div>
-            <div className="detail-specs"><span><BedDouble/>3 Bedrooms</span><span><Bath/>3 Bathrooms</span><span><House/>1,850 sq ft</span></div>
-            <div className="detail-description"><h2>About this property</h2><p>A beautifully finished modern apartment in one of Accra&apos;s most desirable residential communities. The property offers generous living spaces, secure parking, reliable utilities and a calm neighbourhood setting.</p></div>
+            <div className="detail-specs"><span><BedDouble/>{listing.bedrooms} Bedrooms</span><span><Bath/>{listing.bathrooms} Bathrooms</span><span><Building2/>{listing.area}</span></div>
+            <div className="detail-description"><h2>About this property</h2><p>{listing.description}</p><p className="availability-note"><ShieldCheck size={16}/> Availability confirmed {formatDate(listing.verifiedAt ?? listing.createdAt)} · Exact address shared by owner after a viewing is agreed.</p></div>
           </div>
           <aside className="booking-card">
-            <span>Request a viewing</span>
-            <h3>Interested in this property?</h3>
-            <label>Preferred date<input type="date"/></label>
-            <label>Your phone number<input placeholder="+233 55 000 0000"/></label>
-            <button>Request viewing</button>
-            <button className="message-owner">Message owner</button>
-            <small>Reference: SR-ACC-0001</small>
+            <span>Request a viewing</span><h3>Interested in this property?</h3>
+            {owner && <p className="owner-attribution">Listed by verified owner {owner.name}</p>}
+            <form onSubmit={requestViewing}>
+              <label>Preferred date<input type="date" min={new Date().toISOString().slice(0, 10)} value={preferredDate} onChange={(event) => setPreferredDate(event.target.value)} required/></label>
+              <label>Message to owner<textarea name="message" rows={3} maxLength={500} placeholder="Tell the owner when you are available..." required/></label>
+              <button type="submit"><CalendarDays size={16}/> Request viewing</button>
+            </form>
+            {feedback && <p className="form-feedback" role="status">{feedback}</p>}
+            <Link href={`/complaints/new?property=${encodeURIComponent(listing.id)}`} className="report-link">Report a concern about this listing</Link>
+            <small>Reference: {listing.id}</small>
           </aside>
         </div>
       </section>

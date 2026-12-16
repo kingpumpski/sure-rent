@@ -1,36 +1,38 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SureRent
 
-## Getting Started
+SureRent is a responsive Ghana property marketplace prototype for verified, vacant accommodation. It includes public property search, owner and tenant workspaces, a review queue, individually tracked room/unit inventory, tenancy agreement proposals, notifications, case management, and scoped CSV reports.
 
-First, run the development server:
+## Run locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open the local URL printed by Next.js. The application uses browser `localStorage` under the `surerent.local-demo.v1` key; demo data can be removed from the browser's site data to reset the workspace.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Demo workflows
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **Owner:** choose *Owner* on `/auth/sign-in`, submit a property from **List property**, then manage listings from `/dashboard`.
+- **Review officer:** choose *Review officer* on `/auth/sign-in`, record a review decision at `/review`. This changes demo data only.
+- **Tenant:** choose *Tenant* on `/auth/sign-in`, search and save vacant listings, request viewings, and review tenancy proposals.
+- **Tenancy:** the owner prepares a proposal for a registered tenant at `/agreements/new`; the tenant signs in separately to review, accept or decline. A proposal reserves the selected unit immediately. Signed agreements occupy it through the agreed term. After the term, the owner must record the end and physically confirm vacancy before the unit can be searched again.
+- **Reports and alerts:** `/notifications`, `/complaints`, and `/reports` provide account-scoped alerts, case status history, date filters, CSV export, and print/save-to-PDF.
 
-## Learn More
+The sign-in form accepts a local demo profile and checks only that a password is at least eight characters. **Passwords are never stored or verified. Do not enter real credentials or sensitive personal information.**
 
-To learn more about Next.js, take a look at the following resources:
+## Availability rule
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Public search and property detail pages show a listing only when it is marked **verified** and has at least one **vacant** unit. Pending, rejected, suspended, reserved, and occupied listings are excluded. Ending an agreement does not reopen a unit; an owner must separately confirm that the accommodation was physically checked and is vacant.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Validation
 
-## Deploy on Vercel
+```bash
+npm run lint
+npx tsc --noEmit
+npm run build
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Production-readiness boundary
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+This is a local interactive prototype, not a production tenancy or regulatory system. Authentication, authorisation, review decisions, signatures, notifications and records are browser-local and can be changed by the browser user. The app has no shared database, server-side role enforcement, authoritative verification, payment integration, external notification delivery, or legally verified electronic signatures. Before handling real customers or property documents, replace the demo store with an authenticated backend, enforce roles and availability with database transactions/constraints, and obtain security and Ghanaian legal review.
