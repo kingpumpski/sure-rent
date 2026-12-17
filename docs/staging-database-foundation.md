@@ -26,6 +26,7 @@ The staging database currently has these versioned migrations:
 14. `20261217152157_require_review_evidence_for_property_status.sql`
 15. `20261217152226_isolate_review_evidence_rls_lookup.sql`
 16. `20261217152353_normalize_empty_listing_image_url.sql`
+17. `20261217152654_index_property_review_actor_fk.sql`
 
 The first schema tranche creates profiles, scoped role grants, properties, property units, viewing requests, favorites, notifications, a private audit ledger and a private transactional outbox.
 
