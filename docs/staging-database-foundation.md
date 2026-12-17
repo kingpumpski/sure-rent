@@ -50,7 +50,7 @@ Those capabilities must be added as subsequent migrations and server-side domain
 
 ## Authentication configuration
 
-The sign-in and registration screens use Supabase Auth when both public environment variables are configured; otherwise they retain the clearly labelled local demo. Registration creates only an owner or tenant account category. It cannot create officer, finance or platform-admin permissions. The Auth callback exchanges the one-time email confirmation code for a cookie-backed session and accepts only safe same-site return paths.
+The sign-in and registration screens use Supabase Auth when both public environment variables are configured; otherwise they retain the clearly labelled local demo. Registration creates only an owner or tenant account category. It cannot create officer, finance or platform-admin permissions. The Auth callback exchanges the one-time email confirmation code for a cookie-backed session and accepts only safe same-site return paths. The Next.js proxy verifies JWT claims before granting access to protected workspaces, restricts review routes to users with an active officer/platform-admin grant, and restricts property/inventory/agreement creation to owner profiles. Database RLS remains the final authorization boundary for data operations.
 
 For the staging project, configure **Authentication → URL Configuration** in the Supabase Dashboard:
 
