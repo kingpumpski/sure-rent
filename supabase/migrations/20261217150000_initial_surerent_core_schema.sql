@@ -3,7 +3,7 @@
 
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
-grant usage on schema private to authenticated;
+grant usage on schema private to authenticated, service_role;
 
 create type public.app_role as enum (
   'owner',
@@ -417,7 +417,7 @@ grant select on public.notifications to authenticated;
 grant update (read_at) on public.notifications to authenticated;
 
 -- Anonymous users receive only curated listing columns, never owner IDs or exact digital addresses.
-grant select (id, title, description, property_type, purpose, region, town, suburb, landmarks, price, currency, bedrooms, bathrooms, floor_area_sqm, created_at)
+grant select (id, title, description, property_type, purpose, region, town, suburb, landmarks, price, currency, bedrooms, bathrooms, floor_area_sqm, status, created_at)
   on public.properties to anon;
 grant select (id, property_id, label, unit_type, price, currency, status)
   on public.property_units to anon;
@@ -455,3 +455,6 @@ grant select on public.public_property_listings to anon, authenticated;
 
 revoke all on private.audit_events, private.outbox_events from public, anon, authenticated;
 grant all on private.audit_events, private.outbox_events to service_role;
+grant usage, select on sequence private.audit_events_id_seq to service_role;
+grant all on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to service_role;
