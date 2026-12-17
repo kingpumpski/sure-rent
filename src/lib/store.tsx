@@ -344,6 +344,7 @@ type StoreContextValue = {
   updateData: (updater: (current: SureRentData) => SureRentData) => void;
   addNotice: (userId: string, title: string, message: string, href?: string) => void;
   announceAvailableProperty: (property: Property) => void;
+  refreshCloudData: () => void;
   signIn: (user: User) => void;
   signOut: () => void;
 };
@@ -354,6 +355,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const localData = useSyncExternalStore(subscribeToStore, getStoreSnapshot, getServerDataSnapshot);
   const hydrated = useSyncExternalStore(subscribeToStore, getHydrationSnapshot, getServerHydrationSnapshot);
   const [cloudUser, setCloudUser] = useState<User | null>(null);
+  const [cloudRefreshVersion, setCloudRefreshVersion] = useState(0);
   const [cloudProperties, setCloudProperties] = useState<Property[]>([]);
   const [cloudUnits, setCloudUnits] = useState<AccommodationUnit[]>([]);
   const cloudAuthConfigured = isSupabaseConfigured();
@@ -370,8 +372,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const supabase = createSupabaseBrowserClient();
-    if (!supabase) return;
+    const client = createSupabaseBrowserClient();
+    if (!client) return;
 
     let active = true;
 
@@ -382,12 +384,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
 
       const [profileResult, grantsResult] = await Promise.all([
-        supabase
+        client
           .from("profiles")
           .select("full_name, phone, account_type")
           .eq("id", authUser.id)
           .maybeSingle(),
-        supabase
+        client
           .from("role_grants")
           .select("role")
           .eq("user_id", authUser.id)
@@ -417,11 +419,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       });
     }
 
-    void supabase.auth.getUser().then(({ data: authData, error }) => {
+    void client.auth.getUser().then(({ data: authData, error }) => {
       if (!error) void syncAuthenticatedUser(authData.user);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
       void syncAuthenticatedUser(session?.user ?? null);
     });
 
@@ -433,13 +435,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!cloudAuthConfigured) return;
-    const supabase = createSupabaseBrowserClient();
-    if (!supabase) return;
+    const client = createSupabaseBrowserClient();
+    if (!client) return;
 
     let active = true;
 
     async function loadCloudProperties() {
-      const { data: publicRows, error: publicError } = await supabase
+      const { data: publicRows, error: publicError } = await client
         .from("public_property_listings")
         .select("*")
         .order("created_at", { ascending: false });
@@ -490,14 +492,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       if (cloudUser && (cloudUser.role === "owner" || cloudUser.role === "officer")) {
         const [propertyResult, unitResult, privateDetailsResult] = await Promise.all([
-          supabase
+          client
             .from("properties")
             .select("id, owner_id, title, description, property_type, purpose, region, town, suburb, landmarks, price, bedrooms, bathrooms, floor_area_sqm, image_url, status, created_at, updated_at")
             .order("created_at", { ascending: false }),
-          supabase
+          client
             .from("property_units")
             .select("id, property_id, label, unit_type, price, status"),
-          supabase
+          client
             .from("property_private_details")
             .select("property_id, digital_address, review_note, reviewed_by, reviewed_at"),
         ]);
@@ -565,7 +567,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
     void loadCloudProperties();
     return () => { active = false; };
-  }, [cloudAuthConfigured, cloudUser]);
+  }, [cloudAuthConfigured, cloudRefreshVersion, cloudUser]);
 
   const currentUser = useMemo(
     () => cloudAuthConfigured
@@ -588,6 +590,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         favorites: [],
       }
     : localData, [cloudAuthConfigured, cloudProperties, cloudUnits, currentUser, localData]);
+
+  const refreshCloudData = useCallback(() => {
+    setCloudRefreshVersion((version) => version + 1);
+  }, []);
 
   const updateData = useCallback((updater: (current: SureRentData) => SureRentData) => {
     const updated = updater(storeSnapshot);
@@ -710,8 +716,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [data.agreements, data.units, hydrated, updateData, addNotice]);
 
   const value = useMemo(
-    () => ({ data, hydrated, currentUser, updateData, addNotice, announceAvailableProperty, signIn, signOut }),
-    [data, hydrated, currentUser, updateData, addNotice, announceAvailableProperty, signIn, signOut],
+    () => ({ data, hydrated, currentUser, updateData, addNotice, announceAvailableProperty, refreshCloudData, signIn, signOut }),
+    [data, hydrated, currentUser, updateData, addNotice, announceAvailableProperty, refreshCloudData, signIn, signOut],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
