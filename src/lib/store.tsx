@@ -1,5 +1,7 @@
 "use client";
 
+import { isSearchable } from "@/lib/property-rules";
+
 import {
   createContext,
   useCallback,
@@ -499,11 +501,7 @@ export function useSureRent() {
   return context;
 }
 
-export function isSearchable(property: Property, units: AccommodationUnit[]) {
-  return property.verification === "verified" &&
-    property.availability === "vacant" &&
-    units.some((unit) => unit.propertyId === property.id && unit.status === "vacant");
-}
+export { isSearchable };
 
 export function formatMoney(value: number) {
   return new Intl.NumberFormat("en-GH", {
