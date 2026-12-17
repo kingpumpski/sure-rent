@@ -5,6 +5,8 @@ import { Bell, ChevronDown, House, LogOut, Menu, Plus, UserRound, X } from "luci
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useSureRent } from "@/lib/store";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 const subscribeToMount = () => () => {};
 const getMountedSnapshot = () => true;
@@ -14,6 +16,7 @@ export function SiteHeader() {
   const { data, currentUser, signOut } = useSureRent();
   const [navigationMenuPath, setNavigationMenuPath] = useState<string | null>(null);
   const [accountMenuPath, setAccountMenuPath] = useState<string | null>(null);
+  const [signOutError, setSignOutError] = useState("");
   const headerInnerRef = useRef<HTMLDivElement>(null);
   const accountTriggerRef = useRef<HTMLButtonElement>(null);
   const mounted = useSyncExternalStore(subscribeToMount, getMountedSnapshot, getServerMountedSnapshot);
@@ -56,10 +59,22 @@ export function SiteHeader() {
     };
   }, [accountOpen, menuOpen]);
 
-  function leaveAccount() {
+  async function leaveAccount() {
+    setSignOutError("");
+    if (isSupabaseConfigured()) {
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase.auth.signOut();
+        if (error) {
+          setSignOutError("Sign out failed. Please try again.");
+          return;
+        }
+      }
+    }
     signOut();
     setAccountMenuPath(null);
     router.push("/");
+    router.refresh();
   }
 
   return (
@@ -93,10 +108,11 @@ export function SiteHeader() {
               </button>
               {accountOpen && (
                 <div className="account-popover">
-                  <div className="account-popover-profile"><strong>{visibleUser.name}</strong><span>{visibleUser.email}</span><small>{visibleUser.role} · local demo</small></div>
+                  <div className="account-popover-profile"><strong>{visibleUser.name}</strong><span>{visibleUser.email}</span><small>{visibleUser.role} · {isSupabaseConfigured() ? "authenticated account" : "local demo"}</small></div>
                   <Link href="/account" onClick={() => setAccountMenuPath(null)} role="menuitem"><UserRound size={15} /> Manage account</Link>
                   <Link href="/agreements" onClick={() => setAccountMenuPath(null)} role="menuitem"><House size={15} /> Tenancy agreements</Link>
-                  <button onClick={leaveAccount} role="menuitem" type="button"><LogOut size={15} /> Sign out</button>
+                  {signOutError && <small role="alert">{signOutError}</small>}
+                  <button onClick={() => { void leaveAccount(); }} role="menuitem" type="button"><LogOut size={15} /> Sign out</button>
                 </div>
               )}
             </div>
