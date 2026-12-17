@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(42);
+select extensions.plan(43);
 
 select extensions.ok(
   (select count(*) = 10
@@ -95,6 +95,18 @@ select extensions.ok(
 select extensions.ok(
   not has_column_privilege('authenticated', 'public.property_units', 'status', 'update'),
   'Browser clients cannot directly change unit availability'
+);
+
+select extensions.ok(
+  has_column_privilege('authenticated', 'public.property_units', 'status', 'insert')
+  and exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'property_units'
+      and policyname = 'property_units_owner_insert'
+      and with_check like '%vacant%'
+  ),
+  'Owners can only create units in vacant status'
 );
 
 select extensions.ok(
