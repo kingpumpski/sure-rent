@@ -5,10 +5,14 @@ import { FormEvent, useEffect, useState } from "react";
 import { Heart, ShieldCheck, UserRound } from "lucide-react";
 import { PropertyCard } from "@/components/PropertyCard";
 import { useSureRent } from "@/lib/store";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export default function AccountPage() {
   const { data, currentUser, updateData, addNotice } = useSureRent();
   const [message, setMessage] = useState("");
+  const cloudAccount = isSupabaseConfigured();
+  const [saving, setSaving] = useState(false);
   const [supabaseStatus, setSupabaseStatus] = useState<{ configured: boolean; reachable: boolean; message: string } | null>(null);
 
   useEffect(() => {
@@ -30,23 +34,47 @@ export default function AccountPage() {
   const user = currentUser;
   const savedProperties = data.properties.filter((property) => data.favorites.some((favorite) => favorite.userId === user.id && favorite.propertyId === property.id));
 
-  function saveProfile(event: FormEvent<HTMLFormElement>) {
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setSaving(true);
+    setMessage("");
     const formData = new FormData(event.currentTarget);
     const name = String(formData.get("name") ?? "").trim();
     const email = String(formData.get("email") ?? "").trim().toLowerCase();
     const phone = String(formData.get("phone") ?? "").trim();
     if (name.length < 2 || !email.includes("@") || phone.length < 6) {
       setMessage("Enter a valid name, email and phone number.");
+      setSaving(false);
+      return;
+    }
+    if (cloudAccount) {
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) {
+        setMessage("Cloud profile service is unavailable.");
+        setSaving(false);
+        return;
+      }
+      const { error } = await supabase
+        .from("profiles")
+        .update({ full_name: name, phone })
+        .eq("id", user.id);
+      if (error) {
+        setMessage("Your profile could not be updated. Please try again.");
+        setSaving(false);
+        return;
+      }
+      window.location.reload();
       return;
     }
     if (data.users.some((existing) => existing.id !== user.id && existing.email.toLowerCase() === email)) {
       setMessage("That email address is already associated with another local profile.");
+      setSaving(false);
       return;
     }
     updateData((current) => ({ ...current, users: current.users.map((item) => item.id === user.id ? { ...item, name, email, phone } : item) }));
     addNotice(user.id, "Account profile updated", "Your profile details were updated in this browser.", "/account");
     setMessage("Profile saved.");
+    setSaving(false);
   }
 
   return (
@@ -57,13 +85,13 @@ export default function AccountPage() {
           <div className="workspace-panel-heading"><UserRound size={18}/><div><h2>Personal details</h2><p>Keep your contact details up to date.</p></div></div>
           <form className="workspace-form" onSubmit={saveProfile}>
             <label>Full name<input name="name" defaultValue={user.name} required minLength={2}/></label>
-            <label>Email address<input name="email" type="email" defaultValue={user.email} required/></label>
+            <label>Email address<input name="email" type="email" defaultValue={user.email} required readOnly={cloudAccount}/>{cloudAccount && <small>Email changes are managed through the secure authentication flow.</small>}</label>
             <label>Phone number<input name="phone" type="tel" defaultValue={user.phone} required/></label>
             <label>Account role<input value={user.role === "owner" ? "Property owner" : user.role === "officer" ? "Review officer" : "Property seeker"} readOnly/></label>
             {message && <p className="form-feedback" role="status">{message}</p>}
-            <button type="submit" className="primary-button">Save changes</button>
+            <button type="submit" className="primary-button" disabled={saving}>{saving ? "Saving…" : "Save changes"}</button>
           </form>
-          <div className="demo-warning account-warning"><strong>Local demo account</strong><span>Profile and saved-property data are stored only in this browser. This prototype does not provide production authentication or secure identity verification.</span></div>
+          <div className="demo-warning account-warning"><strong>{cloudAccount ? "Cloud profile connected" : "Local demo account"}</strong><span>{cloudAccount ? "Your name and phone number are saved to your authenticated Supabase profile. Saved properties and the remaining operational workspaces are still prototype data." : "Profile and saved-property data are stored only in this browser. This prototype does not provide production authentication or secure identity verification."}</span></div>
           {supabaseStatus && <div className={`integration-status ${supabaseStatus.reachable ? "connected" : "pending"}`} role="status"><strong>Cloud account connection</strong><span>{supabaseStatus.message}</span></div>}
         </section>
         <aside className="workspace-panel account-shortcuts">
