@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(22);
+select extensions.plan(26);
 
 select extensions.ok(
   (select count(*) = 10
@@ -122,6 +122,43 @@ select extensions.ok(
 select extensions.ok(
   has_function_privilege('authenticated', 'private.has_platform_role(public.app_role)', 'execute'),
   'Authenticated RLS policies can execute the role resolver'
+);
+
+select extensions.ok(
+  exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'profiles'
+      and column_name = 'account_type'
+  ),
+  'Profiles persist a tenant or owner account category'
+);
+
+select extensions.ok(
+  not has_column_privilege('authenticated', 'public.profiles', 'account_type', 'update'),
+  'Users cannot promote or change their own account category'
+);
+
+select extensions.ok(
+  exists (
+    select 1
+    from pg_trigger
+    where tgrelid = 'auth.users'::regclass
+      and tgname = 'on_auth_user_created_profile'
+      and not tgisinternal
+  ),
+  'New Auth users receive a profile through the database trigger'
+);
+
+select extensions.ok(
+  exists (
+    select 1
+    from pg_proc p
+    where p.oid = 'private.handle_new_auth_user()'::regprocedure
+      and p.prosecdef
+      and coalesce(array_to_string(p.proconfig, ','), '') like '%search_path=%'
+  ),
+  'Profile provisioning trigger has a fixed search path'
 );
 
 select * from extensions.finish();
