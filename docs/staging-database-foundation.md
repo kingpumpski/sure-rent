@@ -16,7 +16,9 @@ The staging database currently has these versioned migrations:
 4. `20261217145919_least_privilege_api_grants.sql`
 5. `20261217150448_add_profile_account_type.sql`
 6. `20261217151237_atomic_property_submission.sql`
-7. `20261217151302_audited_property_review_decisions.sql`
+7. `20261217151405_audited_property_review_decisions.sql`
+8. `20261217151617_harden_property_commands_with_private_triggers.sql`
+9. `20261217151702_least_privilege_property_submission_columns.sql`
 
 The first schema tranche creates profiles, scoped role grants, properties, property units, viewing requests, favorites, notifications, a private audit ledger and a private transactional outbox.
 
