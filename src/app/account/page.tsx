@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Heart, ShieldCheck, UserRound } from "lucide-react";
 import { PropertyCard } from "@/components/PropertyCard";
 import { useSureRent } from "@/lib/store";
@@ -9,6 +9,20 @@ import { useSureRent } from "@/lib/store";
 export default function AccountPage() {
   const { data, currentUser, updateData, addNotice } = useSureRent();
   const [message, setMessage] = useState("");
+  const [supabaseStatus, setSupabaseStatus] = useState<{ configured: boolean; reachable: boolean; message: string } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/supabase-status", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((status: { configured: boolean; reachable: boolean; message: string }) => {
+        if (!cancelled) setSupabaseStatus(status);
+      })
+      .catch(() => {
+        if (!cancelled) setSupabaseStatus({ configured: false, reachable: false, message: "Supabase status could not be checked." });
+      });
+    return () => { cancelled = true; };
+  }, []);
 
   if (!currentUser) {
     return <main className="workspace-page"><section className="empty-state"><UserRound size={30}/><strong>Sign in to manage your account</strong><span>Your profile and saved homes are connected to your demo account.</span><Link className="primary-button" href="/auth/sign-in?next=/account">Sign in</Link></section></main>;
@@ -50,6 +64,7 @@ export default function AccountPage() {
             <button type="submit" className="primary-button">Save changes</button>
           </form>
           <div className="demo-warning account-warning"><strong>Local demo account</strong><span>Profile and saved-property data are stored only in this browser. This prototype does not provide production authentication or secure identity verification.</span></div>
+          {supabaseStatus && <div className={`integration-status ${supabaseStatus.reachable ? "connected" : "pending"}`} role="status"><strong>Cloud account connection</strong><span>{supabaseStatus.message}</span></div>}
         </section>
         <aside className="workspace-panel account-shortcuts">
           <h2>Quick links</h2>
