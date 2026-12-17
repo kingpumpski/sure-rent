@@ -54,19 +54,25 @@ export default function AccountPage() {
         setSaving(false);
         return;
       }
-      const { data: updatedProfile, error } = await supabase
-        .from("profiles")
-        .update({ full_name: name, phone })
-        .eq("id", user.id)
-        .select("id")
-        .maybeSingle();
-      if (error || !updatedProfile) {
+      try {
+        const { data: updatedProfile, error } = await supabase
+          .from("profiles")
+          .update({ full_name: name, phone })
+          .eq("id", user.id)
+          .select("id")
+          .maybeSingle();
+        if (error || !updatedProfile) {
+          setMessage("Your profile could not be updated. Please try again.");
+          setSaving(false);
+          return;
+        }
+        window.location.reload();
+        return;
+      } catch {
         setMessage("Your profile could not be updated. Please try again.");
         setSaving(false);
         return;
       }
-      window.location.reload();
-      return;
     }
     if (data.users.some((existing) => existing.id !== user.id && existing.email.toLowerCase() === email)) {
       setMessage("That email address is already associated with another local profile.");
