@@ -83,8 +83,10 @@ select extensions.ok(
       and cmd = 'UPDATE'
       and qual like '%has_platform_role%'
       and with_check like '%has_platform_role%'
+      and with_check like '%property_private_details%'
+      and with_check like '%reviewed_by%'
   ),
-  'Property lifecycle updates are restricted by an officer-role RLS policy'
+  'Property lifecycle updates require an officer grant and attributed review evidence'
 );
 
 select extensions.ok(
