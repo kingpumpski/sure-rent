@@ -179,6 +179,9 @@ export type Database = {
           created_at: string
           digital_address: string | null
           property_id: string
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -186,12 +189,18 @@ export type Database = {
           created_at?: string
           digital_address?: string | null
           property_id: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           updated_at?: string
         }
         Update: {
           created_at?: string
           digital_address?: string | null
           property_id?: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           updated_at?: string
         }
         Relationships: [
