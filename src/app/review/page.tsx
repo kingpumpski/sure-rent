@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Check, ShieldCheck, X } from "lucide-react";
 import { useSureRent } from "@/lib/store";
@@ -8,7 +9,8 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export default function ReviewPage() {
-  const { data, currentUser, updateData, addNotice, announceAvailableProperty } = useSureRent();
+  const { data, currentUser, updateData, addNotice, announceAvailableProperty, refreshCloudData } = useSureRent();
+  const router = useRouter();
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState("");
   const [submittingId, setSubmittingId] = useState<string | null>(null);
@@ -46,7 +48,8 @@ export default function ReviewPage() {
           setSubmittingId(null);
           return;
         }
-        window.location.reload();
+        refreshCloudData();
+        router.refresh();
         return;
       } catch {
         setFeedback("The review service is temporarily unavailable. Please try again.");
