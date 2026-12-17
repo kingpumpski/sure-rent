@@ -499,7 +499,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             .select("id, property_id, label, unit_type, price, status"),
           supabase
             .from("property_private_details")
-            .select("property_id, digital_address"),
+            .select("property_id, digital_address, review_note, reviewed_by, reviewed_at"),
         ]);
 
         if (!active) return;
@@ -507,7 +507,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           console.error("Owner/reviewer property records could not be loaded.");
         } else {
           const ownedUnits = unitResult.data ?? [];
-          const privateDetails = new Map((privateDetailsResult.data ?? []).map((detail) => [detail.property_id, detail.digital_address]));
+          const privateDetails = new Map((privateDetailsResult.data ?? []).map((detail) => [detail.property_id, detail]));
           for (const row of ownedUnits) {
             unitMap.set(row.id, {
               id: row.id,
@@ -537,7 +537,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               town: row.town,
               suburb: row.suburb ?? undefined,
               landmarks: row.landmarks ?? undefined,
-              digitalAddress: privateDetails.get(row.id) ?? undefined,
+              digitalAddress: privateDetails.get(row.id)?.digital_address ?? undefined,
+              reviewNote: privateDetails.get(row.id)?.review_note ?? undefined,
+              reviewedBy: privateDetails.get(row.id)?.reviewed_by ?? undefined,
+              reviewedAt: privateDetails.get(row.id)?.reviewed_at ?? undefined,
               price: Number(row.price),
               bedrooms: row.bedrooms,
               bathrooms: Number(row.bathrooms),
@@ -548,7 +551,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               availability,
               createdAt: row.created_at,
               updatedAt: row.updated_at,
-              verifiedAt: row.reviewed_at ?? undefined,
+              verifiedAt: privateDetails.get(row.id)?.reviewed_at ?? undefined,
             });
           }
         }
