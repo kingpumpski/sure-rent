@@ -61,20 +61,24 @@ export function SiteHeader() {
 
   async function leaveAccount() {
     setSignOutError("");
-    if (isSupabaseConfigured()) {
-      const supabase = createSupabaseBrowserClient();
-      if (supabase) {
-        const { error } = await supabase.auth.signOut();
-        if (error) {
-          setSignOutError("Sign out failed. Please try again.");
-          return;
+    try {
+      if (isSupabaseConfigured()) {
+        const supabase = createSupabaseBrowserClient();
+        if (supabase) {
+          const { error } = await supabase.auth.signOut();
+          if (error) {
+            setSignOutError("Sign out failed. Please try again.");
+            return;
+          }
         }
       }
+      signOut();
+      setAccountMenuPath(null);
+      router.push("/");
+      router.refresh();
+    } catch {
+      setSignOutError("Sign out failed. Please try again.");
     }
-    signOut();
-    setAccountMenuPath(null);
-    router.push("/");
-    router.refresh();
   }
 
   return (
