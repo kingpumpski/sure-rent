@@ -397,7 +397,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       if (!active) return;
       const grantedRoles = (grantsResult.data ?? []).map((grant) => grant.role as string);
-      const role: Role = grantedRoles.includes("officer")
+      const role: Role = grantedRoles.includes("platform_admin") || grantedRoles.includes("officer")
         ? "officer"
         : grantedRoles.includes("finance")
           ? "finance"
