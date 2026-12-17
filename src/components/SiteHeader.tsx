@@ -26,6 +26,18 @@ export function SiteHeader() {
     ? data.notifications.filter((notice) => notice.userId === visibleUser.id && !notice.readAt).length
     : 0;
   const authPage = pathname.startsWith("/auth/");
+  const links = [
+    { href: "/properties", label: "Find a home" },
+    { href: "/dashboard", label: "Owner workspace" },
+    ...(visibleUser?.role === "officer" ? [{ href: "/review", label: "Review queue" }] : []),
+    ...(visibleUser?.role === "finance" || visibleUser?.role === "owner" || visibleUser?.role === "officer"
+      ? [{ href: "/reports", label: "Reports" }] : []),
+  ];
+
+  useEffect(() => {
+    setNavigationMenuPath(null);
+    setAccountMenuPath(null);
+  }, [pathname]);
 
   useEffect(() => {
     if (!accountOpen && !menuOpen) return;
@@ -42,17 +54,11 @@ export function SiteHeader() {
         if (accountOpen) accountTriggerRef.current?.focus();
       }
     }
-    function closeOnHistoryNavigation() {
-      setAccountMenuPath(null);
-      setNavigationMenuPath(null);
-    }
     document.addEventListener("pointerdown", closeOutside);
     document.addEventListener("keydown", closeOnEscape);
-    window.addEventListener("popstate", closeOnHistoryNavigation);
     return () => {
       document.removeEventListener("pointerdown", closeOutside);
       document.removeEventListener("keydown", closeOnEscape);
-      window.removeEventListener("popstate", closeOnHistoryNavigation);
     };
   }, [accountOpen, menuOpen]);
 
@@ -69,14 +75,26 @@ export function SiteHeader() {
           <span className="brand-mark"><House size={19} /></span>
           <span>Sure<span>Rent</span></span>
         </Link>
+
         {!authPage && (
-          <nav className={menuOpen ? "site-nav open" : "site-nav"} aria-label="Main navigation">
-            <Link href="/properties" onClick={() => setNavigationMenuPath(null)}>Find a home</Link>
-            <Link href="/dashboard" onClick={() => setNavigationMenuPath(null)}>Owner workspace</Link>
-            {visibleUser?.role === "officer" && <Link href="/review" onClick={() => setNavigationMenuPath(null)}>Review queue</Link>}
-            <Link href="/reports" onClick={() => setNavigationMenuPath(null)}>Reports</Link>
+          <nav className={menuOpen ? "site-nav open" : "site-nav"} aria-label="Main navigation" id="primary-navigation">
+            {links.map((link) => {
+              const active = pathname === link.href || (link.href !== "/" && pathname.startsWith(link.href + "/"));
+              return (
+                <Link
+                  aria-current={active ? "page" : undefined}
+                  className={active ? "site-nav-link active" : "site-nav-link"}
+                  href={link.href}
+                  key={link.href}
+                  onClick={() => setNavigationMenuPath(null)}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
           </nav>
         )}
+
         <div className="site-header-actions">
           {!authPage && visibleUser && (
             <Link className="header-icon-button notification-trigger" href="/notifications" aria-label={`Notifications, ${unread} unread`}>
@@ -86,17 +104,28 @@ export function SiteHeader() {
           )}
           {visibleUser ? (
             <div className="account-menu-wrap">
-              <button aria-expanded={accountOpen} aria-haspopup="menu" className="account-menu-button" onClick={() => { setNavigationMenuPath(null); setAccountMenuPath(accountOpen ? null : pathname); }} ref={accountTriggerRef} type="button">
+              <button
+                aria-expanded={accountOpen}
+                aria-haspopup="menu"
+                className="account-menu-button"
+                onClick={() => { setNavigationMenuPath(null); setAccountMenuPath(accountOpen ? null : pathname); }}
+                ref={accountTriggerRef}
+                type="button"
+              >
                 <span className="account-avatar">{visibleUser.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span>
                 <span className="account-menu-name">{visibleUser.name.split(" ")[0]}</span>
                 <ChevronDown size={15} />
               </button>
               {accountOpen && (
-                <div className="account-popover">
-                  <div className="account-popover-profile"><strong>{visibleUser.name}</strong><span>{visibleUser.email}</span><small>{visibleUser.role} · local demo</small></div>
-                  <Link href="/account" onClick={() => setAccountMenuPath(null)} role="menuitem"><UserRound size={15} /> Manage account</Link>
-                  <Link href="/agreements" onClick={() => setAccountMenuPath(null)} role="menuitem"><House size={15} /> Tenancy agreements</Link>
-                  <button onClick={leaveAccount} role="menuitem" type="button"><LogOut size={15} /> Sign out</button>
+                <div className="account-popover" role="menu" aria-label="Account menu">
+                  <div className="account-popover-profile">
+                    <strong>{visibleUser.name}</strong>
+                    <span>{visibleUser.email}</span>
+                    <small>{visibleUser.role} · local demo</small>
+                  </div>
+                  <Link href="/account" onClick={() => setAccountMenuPath(null)} role="menuitem"><UserRound size={16} /> Manage account</Link>
+                  <Link href="/agreements" onClick={() => setAccountMenuPath(null)} role="menuitem"><House size={16} /> Tenancy agreements</Link>
+                  <button onClick={leaveAccount} role="menuitem" type="button"><LogOut size={16} /> Sign out</button>
                 </div>
               )}
             </div>
@@ -107,7 +136,14 @@ export function SiteHeader() {
             <Link className="header-add-property" href="/properties/new"><Plus size={16} /> List property</Link>
           )}
           {!authPage && (
-            <button aria-expanded={menuOpen} aria-label="Toggle navigation" className="site-menu-toggle" onClick={() => { setAccountMenuPath(null); setNavigationMenuPath(menuOpen ? null : pathname); }} type="button">
+            <button
+              aria-controls="primary-navigation"
+              aria-expanded={menuOpen}
+              aria-label={menuOpen ? "Close navigation" : "Open navigation"}
+              className="site-menu-toggle"
+              onClick={() => { setAccountMenuPath(null); setNavigationMenuPath(menuOpen ? null : pathname); }}
+              type="button"
+            >
               {menuOpen ? <X size={21} /> : <Menu size={21} />}
             </button>
           )}
