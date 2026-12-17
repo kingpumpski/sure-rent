@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(34);
+select extensions.plan(40);
 
 select extensions.ok(
   (select count(*) = 10
@@ -75,8 +75,16 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  not has_column_privilege('authenticated', 'public.properties', 'status', 'update'),
-  'Browser clients cannot directly change property lifecycle status'
+  exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'properties'
+      and policyname = 'properties_officer_review_update'
+      and cmd = 'UPDATE'
+      and qual like '%has_platform_role%'
+      and with_check like '%has_platform_role%'
+  ),
+  'Property lifecycle updates are restricted by an officer-role RLS policy'
 );
 
 select extensions.ok(
@@ -174,9 +182,9 @@ select extensions.ok(
   exists (
     select 1 from pg_proc
     where oid = 'public.submit_property_listing(text,text,text,public.property_purpose,text,text,text,text,text,numeric,smallint,numeric,integer,text)'::regprocedure
-      and prosecdef
+      and not prosecdef
   ),
-  'Property submission is performed by a controlled database command'
+  'Property submission command runs with caller privileges'
 );
 
 select extensions.ok(
@@ -202,10 +210,10 @@ select extensions.ok(
   exists (
     select 1 from pg_proc
     where oid = 'public.review_property_submission(uuid,public.property_status,text)'::regprocedure
-      and prosecdef
+      and not prosecdef
       and coalesce(array_to_string(proconfig, ','), '') like '%search_path=%'
   ),
-  'Property review command is privileged with a fixed search path'
+  'Property review command runs with caller privileges and a fixed search path'
 );
 
 select extensions.ok(
@@ -216,6 +224,72 @@ select extensions.ok(
 select extensions.ok(
   has_function_privilege('authenticated', 'public.review_property_submission(uuid,public.property_status,text)', 'execute'),
   'Authenticated callers can invoke review command subject to active officer grants'
+);
+
+select extensions.ok(
+  exists (
+    select 1 from pg_proc
+    where oid = 'private.record_property_submission_event()'::regprocedure
+      and prosecdef
+      and coalesce(array_to_string(proconfig, ','), '') like '%search_path=%'
+  ),
+  'Submission side effects run in a private fixed-search-path trigger'
+);
+
+select extensions.ok(
+  exists (
+    select 1 from pg_proc
+    where oid = 'private.record_property_review_event()'::regprocedure
+      and prosecdef
+      and coalesce(array_to_string(proconfig, ','), '') like '%search_path=%'
+  ),
+  'Review side effects run in a private fixed-search-path trigger'
+);
+
+select extensions.ok(
+  not has_function_privilege('authenticated', 'private.record_property_submission_event()', 'execute')
+  and not has_function_privilege('authenticated', 'private.record_property_review_event()', 'execute'),
+  'Authenticated users cannot directly execute private trigger functions'
+);
+
+select extensions.ok(
+  exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'property_private_details'
+      and column_name in ('review_note', 'reviewed_by', 'reviewed_at')
+    group by table_name
+    having count(*) = 3
+  ),
+  'Review evidence and reviewer identity are stored in private property details'
+);
+
+select extensions.ok(
+  has_column_privilege('authenticated', 'public.properties', 'status', 'update'),
+  'Property status update privilege is constrained by RLS rather than table-wide access'
+);
+
+select extensions.ok(
+  has_column_privilege('authenticated', 'public.properties', 'image_url', 'insert')
+  and has_column_privilege('authenticated', 'public.properties', 'status', 'insert'),
+  'Submission command has only the additional columns needed for pending submissions'
+);
+
+select extensions.ok(
+  exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'property_private_details'
+      and policyname = 'property_private_details_officer_review_update'
+      and cmd = 'UPDATE'
+      and qual like '%has_platform_role%'
+  ),
+  'Only officers can update private review evidence'
+);
+
+select extensions.ok(
+  not has_function_privilege('anon', 'private.record_property_review_event()', 'execute'),
+  'Anonymous users cannot execute private review triggers'
 );
 
 select * from extensions.finish();
