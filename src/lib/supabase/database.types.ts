@@ -82,6 +82,7 @@ export type Database = {
           description: string
           floor_area_sqm: number | null
           id: string
+          image_url: string | null
           landmarks: string | null
           owner_id: string
           price: number
@@ -103,6 +104,7 @@ export type Database = {
           description?: string
           floor_area_sqm?: number | null
           id?: string
+          image_url?: string | null
           landmarks?: string | null
           owner_id: string
           price: number
@@ -123,6 +125,7 @@ export type Database = {
           description?: string
           floor_area_sqm?: number | null
           id?: string
+          image_url?: string | null
           landmarks?: string | null
           owner_id?: string
           price?: number
@@ -374,6 +377,7 @@ export type Database = {
           currency: string | null
           description: string | null
           floor_area_sqm: number | null
+          image_url: string | null
           landmarks: string | null
           property_id: string | null
           property_type: string | null
@@ -393,7 +397,25 @@ export type Database = {
       }
     }
     Functions: {
-      [_ in never]: never
+      submit_property_listing: {
+        Args: {
+          p_bathrooms: number
+          p_bedrooms: number
+          p_description: string
+          p_digital_address: string
+          p_image_url: string
+          p_landmarks: string
+          p_price: number
+          p_property_type: string
+          p_purpose: Database["public"]["Enums"]["property_purpose"]
+          p_region: string
+          p_suburb: string
+          p_title: string
+          p_town: string
+          p_unit_count: number
+        }
+        Returns: string
+      }
     }
     Enums: {
       app_role: "owner" | "tenant" | "officer" | "finance" | "platform_admin"
