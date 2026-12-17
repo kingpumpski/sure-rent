@@ -35,15 +35,15 @@ The first schema tranche creates profiles, scoped role grants, properties, prope
 - Profiles and role grants are readable only by the authenticated subject.
 - New Auth users receive a profile through a database trigger. The profile stores a self-declared `owner` or `tenant` category; this category is not an authorization grant. Officer and finance roles must be granted separately through trusted administration.
 - Users cannot assign themselves roles. Role grants are provisioned through trusted administrative operations only.
-- Owners can create and edit draft properties and units. Status transitions are deliberately not directly writable by the browser.
+- Owners submit listings through a caller-privilege RPC protected by RLS. Property and unit creation, private address storage, and submission side effects share one transaction. Owners cannot update lifecycle status directly; officer decisions use a constrained RPC.
 - Viewing requests are visible to the requester and the property owner. Notification records are recipient-scoped; clients can only mark their own notifications as read.
 - Audit and outbox tables are in the non-exposed `private` schema and are not accessible to `anon` or `authenticated`.
 
 ## Deliberate implementation limits
 
-This is a foundation, not a complete launch schema. It does not yet include:
+This is a foundation, not a complete launch schema. The property submission and review lifecycle is implemented in this tranche; it does not yet include:
 
-- Evidence storage, verification case assignment and approval RPCs.
+- Evidence/document storage, verification case assignment and independent evidence-review checklists.
 - Scoped officer delegation and region/property-level authorization evaluation.
 - Concurrency-safe unit reservation and expiry jobs.
 - Agreement versioning, legal acceptance evidence, handover and tenancy lifecycle.
