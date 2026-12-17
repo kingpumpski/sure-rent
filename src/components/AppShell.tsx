@@ -17,8 +17,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       {cloudAuthEnabled && (
         <div className="site-content">
           <div className="demo-warning" role="status">
-            <strong>Cloud authentication is connected; operational data is still in prototype mode.</strong>
-            <span>Property records, viewing requests, agreements, complaints and notifications have not yet been migrated to the database. Do not enter real identity documents, payment details or confidential tenancy information until those workflows are released.</span>
+            <strong>Cloud authentication and property submission/review are connected.</strong>
+            <span>Viewing requests, saved properties, agreements, complaints and the notification inbox are still being migrated to persistent workflows. Property images currently use external HTTPS URLs; managed image storage is not yet released. Do not enter identity documents, payment details or confidential tenancy information until the relevant workflows are released.</span>
           </div>
         </div>
       )}
