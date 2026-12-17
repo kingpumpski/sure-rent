@@ -9,7 +9,15 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Next.js. The application uses browser `localStorage` under the `surerent.local-demo.v1` key; demo data can be removed from the browser's site data to reset the workspace.
+Open the local URL printed by Next.js. Without Supabase environment variables, the application continues to use browser `localStorage` under the `surerent.local-demo.v1` key; demo data can be removed from the browser's site data to reset the workspace.
+
+## Supabase connection foundation
+
+Copy `.env.example` to `.env.local` and set both `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to enable the Supabase client foundation. Never commit `.env.local` or expose a Supabase secret/service-role key in a `NEXT_PUBLIC_*` variable.
+
+The browser client, cookie-backed server client, and Next.js 16 Proxy session refresh are documented in [docs/supabase-connection.md](docs/supabase-connection.md). GitHub Actions secrets do not automatically configure a deployed Next.js runtime; configure the variables in the selected hosting platform as well.
+
+This foundation does not yet replace the local demo store or make the current workflows production-ready. The database schema, RLS policies, server-authorized operations, and end-to-end acceptance tests must be implemented and validated in staging before production release.
 
 ## Demo workflows
 
