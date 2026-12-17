@@ -1,0 +1,61 @@
+# SureRent staging database foundation
+
+**Environment:** dedicated Supabase staging project  
+**Project ref:** `hkdlsgqwbtrwbwocvdlz`  
+**Region:** `eu-central-1` (Frankfurt)  
+**Production data:** none copied  
+**Status:** migrations applied and initial schema verified; operational application integration is not complete.
+
+## Migration baseline
+
+The staging database currently has these versioned migrations:
+
+1. `20261217145659_initial_surerent_core_schema.sql`
+2. `20261217145728_harden_rls_policy_performance.sql`
+3. `20261217145805_isolate_private_property_details.sql`
+
+The first schema tranche creates profiles, scoped role grants, properties, property units, viewing requests, favorites, notifications, a private audit ledger and a private transactional outbox.
+
+## Security boundaries
+
+- RLS is enabled on every application table created in this tranche, including the private audit and outbox tables.
+- Public listing access is through `public.public_property_listings`, a `security_invoker` view. Anonymous access is limited to approved properties and vacant units.
+- Anonymous listing grants exclude owner IDs and exact digital addresses.
+- Exact digital addresses are stored separately in `public.property_private_details`, with owner-only draft writes and owner/officer/admin reads.
+- Profiles and role grants are readable only by the authenticated subject.
+- Users cannot assign themselves roles. Role grants are provisioned through trusted administrative operations only.
+- Owners can create and edit draft properties and units. Status transitions are deliberately not directly writable by the browser.
+- Viewing requests are visible to the requester and the property owner. Notification records are recipient-scoped; clients can only mark their own notifications as read.
+- Audit and outbox tables are in the non-exposed `private` schema and are not accessible to `anon` or `authenticated`.
+
+## Deliberate implementation limits
+
+This is a foundation, not a complete launch schema. It does not yet include:
+
+- Evidence storage, verification case assignment and approval RPCs.
+- Scoped officer delegation and region/property-level authorization evaluation.
+- Concurrency-safe unit reservation and expiry jobs.
+- Agreement versioning, legal acceptance evidence, handover and tenancy lifecycle.
+- Payment provider integration, receipts, allocations and reconciliation.
+- Notification dispatch workers, retry/dead-letter operations and delivery providers.
+- Complaint/maintenance case workflows.
+- Rate limiting, anti-fraud controls, privacy retention jobs and operational monitoring.
+
+Those capabilities must be added as subsequent migrations and server-side domain commands. Do not enable direct client writes to lifecycle or financial status fields to bypass those controls.
+
+## Local development
+
+Install the Supabase CLI, authenticate, then link only to the staging project:
+
+```bash
+supabase login
+supabase link --project-ref hkdlsgqwbtrwbwocvdlz
+supabase migration list
+supabase db push --dry-run
+```
+
+Review the dry-run output before applying any pending migration. Do not run `supabase db reset --linked` unless the target is confirmed to be this disposable staging project; it is destructive.
+
+## Environment variables
+
+Use the staging project URL and its publishable key in local `.env.local`, GitHub staging secrets, and Vercel Preview only. Never use a service-role or secret key in a browser or `NEXT_PUBLIC_*` variable. Keep production variables separate.
