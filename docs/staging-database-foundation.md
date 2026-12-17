@@ -13,6 +13,7 @@ The staging database currently has these versioned migrations:
 1. `20261217145659_initial_surerent_core_schema.sql`
 2. `20261217145728_harden_rls_policy_performance.sql`
 3. `20261217145805_isolate_private_property_details.sql`
+4. `20261217145919_least_privilege_api_grants.sql`
 
 The first schema tranche creates profiles, scoped role grants, properties, property units, viewing requests, favorites, notifications, a private audit ledger and a private transactional outbox.
 
@@ -21,6 +22,7 @@ The first schema tranche creates profiles, scoped role grants, properties, prope
 - RLS is enabled on every application table created in this tranche, including the private audit and outbox tables.
 - Public listing access is through `public.public_property_listings`, a `security_invoker` view. Anonymous access is limited to approved properties and vacant units.
 - Anonymous listing grants exclude owner IDs and exact digital addresses.
+- Default Supabase grants are explicitly narrowed; only curated columns are granted to anonymous users, and future public-schema tables created by the migration owner do not inherit broad `anon`/`authenticated` table grants.
 - Exact digital addresses are stored separately in `public.property_private_details`, with owner-only draft writes and owner/officer/admin reads.
 - Profiles and role grants are readable only by the authenticated subject.
 - Users cannot assign themselves roles. Role grants are provisioned through trusted administrative operations only.
