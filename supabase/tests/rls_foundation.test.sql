@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(43);
+select extensions.plan(46);
 
 select extensions.ok(
   (select count(*) = 10
@@ -83,7 +83,7 @@ select extensions.ok(
       and cmd = 'UPDATE'
       and qual like '%has_platform_role%'
       and with_check like '%has_platform_role%'
-      and with_check like '%property_private_details%'
+      and with_check like '%has_current_review_evidence%'
       and with_check like '%reviewed_by%'
   ),
   'Property lifecycle updates require an officer grant and attributed review evidence'
@@ -306,6 +306,26 @@ select extensions.ok(
 select extensions.ok(
   not has_function_privilege('anon', 'private.record_property_review_event()', 'execute'),
   'Anonymous users cannot execute private review triggers'
+);
+
+select extensions.ok(
+  exists (
+    select 1 from pg_proc
+    where oid = 'private.has_current_review_evidence(uuid)'::regprocedure
+      and prosecdef
+      and coalesce(array_to_string(proconfig, ','), '') like '%search_path=%'
+  ),
+  'Review evidence lookup uses a private fixed-search-path helper'
+);
+
+select extensions.ok(
+  has_function_privilege('authenticated', 'private.has_current_review_evidence(uuid)', 'execute'),
+  'Authenticated RLS checks can call the private review evidence helper'
+);
+
+select extensions.ok(
+  not has_function_privilege('anon', 'private.has_current_review_evidence(uuid)', 'execute'),
+  'Anonymous users cannot call the private review evidence helper'
 );
 
 select * from extensions.finish();
