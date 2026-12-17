@@ -6,22 +6,26 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { SelectMenu } from "@/components/SelectMenu";
 import { ghanaRegions, makeSureRentId, propertyImages, useSureRent, type Property } from "@/lib/store";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 const regionOptions = [{ value: "", label: "Select a region" }, ...ghanaRegions.map((region) => ({ value: region, label: region }))];
 
 export default function NewPropertyPage() {
-  const { currentUser, data, updateData, addNotice } = useSureRent();
+  const { currentUser, data, updateData, addNotice, refreshCloudData } = useSureRent();
   const router = useRouter();
   const [error, setError] = useState("");
   const [region, setRegion] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   if (!currentUser) return <main className="workspace-page"><div className="empty-state"><strong>Owner sign-in required</strong><span>Sign in or create a property owner account to submit a listing.</span><Link className="primary-button" href="/auth/sign-in?next=/properties/new">Sign in</Link><Link href="/auth/register">Create an owner account</Link></div></main>;
   if (currentUser.role !== "owner") return <main className="workspace-page"><div className="empty-state"><strong>This workspace is for property owners</strong><span>Switch to an owner account to submit a property.</span><Link className="secondary-button" href="/dashboard">Go to dashboard</Link></div></main>;
   const owner = currentUser;
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setSubmitting(true);
     const formData = new FormData(event.currentTarget);
     const title = String(formData.get("title") ?? "").trim();
     const digitalAddress = String(formData.get("digitalAddress") ?? "").trim();
@@ -34,21 +38,64 @@ export default function NewPropertyPage() {
     const image = String(formData.get("image") ?? "").trim();
     if (title.length < 5 || !ghanaRegions.includes(region) || town.length < 2 || suburb.length < 2 || digitalAddress.length < 4 || landmarks.length < 3 || !Number.isFinite(price) || price <= 0 || !Number.isInteger(rooms) || rooms < 1 || rooms > 100) {
       setError("Enter the full property address, a valid Ghana region, landmarks, price and inventory count.");
+      setSubmitting(false);
       return;
     }
     if (image) {
-      try { if (!["https:", "http:"].includes(new URL(image).protocol)) throw new Error("URL protocol"); }
-      catch { setError("Provide a valid http or https image URL, or leave it blank."); return; }
+      try { if (new URL(image).protocol !== "https:") throw new Error("URL protocol"); }
+      catch { setError("Provide a secure HTTPS image URL, or leave it blank."); setSubmitting(false); return; }
     }
     const propertyId = makeSureRentId("SR");
     const type = String(formData.get("type"));
     const purpose = String(formData.get("purpose")) as "rent" | "sale" | "lease";
     if (!["rent", "sale", "lease"].includes(purpose)) {
       setError("Select a valid listing purpose.");
+      setSubmitting(false);
       return;
     }
     const bedrooms = Number(formData.get("bedrooms"));
     const bathrooms = Number(formData.get("bathrooms"));
+
+    if (isSupabaseConfigured()) {
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) {
+        setError("The property submission service is unavailable. Please try again.");
+        setSubmitting(false);
+        return;
+      }
+      try {
+        const { data: propertyId, error: submissionError } = await supabase.rpc("submit_property_listing", {
+          p_title: title,
+          p_description: String(formData.get("description") ?? "").trim(),
+          p_property_type: type,
+          p_purpose: purpose,
+          p_region: region,
+          p_town: town,
+          p_suburb: suburb,
+          p_landmarks: landmarks,
+          p_digital_address: digitalAddress,
+          p_price: price,
+          p_bedrooms: bedrooms,
+          p_bathrooms: bathrooms,
+          p_unit_count: rooms,
+          p_image_url: image,
+        });
+        if (submissionError || !propertyId) {
+          setError("Your property could not be submitted. Check the details and try again.");
+          setSubmitting(false);
+          return;
+        }
+        refreshCloudData();
+        router.push("/dashboard?propertySubmitted=1");
+        router.refresh();
+        return;
+      } catch {
+        setError("Property submission is temporarily unavailable. Please try again.");
+        setSubmitting(false);
+        return;
+      }
+    }
+
     const property: Property = {
       id: propertyId,
       ownerId: owner.id,
@@ -112,11 +159,11 @@ export default function NewPropertyPage() {
           <label>Available rooms / units / beds<input name="rooms" type="number" min="1" max="100" defaultValue="1" required/><small>Inventory is tracked individually; unavailable rooms stay closed.</small></label>
           <label>Bedrooms per property<input name="bedrooms" type="number" min="0" max="30" defaultValue="2" required/></label>
           <label>Bathrooms<input name="bathrooms" type="number" min="0" max="30" defaultValue="1" required/></label>
-          <label>Listing image URL (optional)<input name="image" type="url" placeholder="https://..."/></label>
+          <label>Listing image URL (optional)<input name="image" type="url" placeholder="https://..."/><small>Use a secure HTTPS image address. Images will be added to managed storage in a later release.</small></label>
           <label className="full-field">Description<textarea name="description" rows={5} maxLength={2000} placeholder="Describe the accommodation and included facilities." required/></label>
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="form-actions"><Link href="/dashboard" className="secondary-button">Cancel</Link><button className="primary-button" type="submit">Submit for review</button></div>
+        <div className="form-actions"><Link href="/dashboard" className="secondary-button">Cancel</Link><button className="primary-button" type="submit" disabled={submitting}>{submitting ? "Submitting…" : "Submit for review"}</button></div>
       </form>
     </main>
   );

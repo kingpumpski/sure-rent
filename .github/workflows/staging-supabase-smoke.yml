@@ -1,0 +1,43 @@
+name: SureRent staging Supabase smoke check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      STAGING_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+      STAGING_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Validate staging-only credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$STAGING_SUPABASE_URL" || {
+            echo "Missing STAGING_SUPABASE_URL GitHub Actions secret."
+            exit 1
+          }
+          test "$STAGING_SUPABASE_URL" = "https://hkdlsgqwbtrwbwocvdlz.supabase.co" || {
+            echo "Refusing to run: URL is not the dedicated SureRent staging project."
+            exit 1
+          }
+          case "$STAGING_SUPABASE_PUBLISHABLE_KEY" in
+            sb_publishable_*) ;;
+            *)
+              echo "Missing or invalid STAGING_SUPABASE_PUBLISHABLE_KEY."
+              exit 1
+              ;;
+          esac
+
+      - name: Check Supabase Auth health
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 3 --retry-delay 2 \
+            -H "apikey: $STAGING_SUPABASE_PUBLISHABLE_KEY" \
+            "$STAGING_SUPABASE_URL/auth/v1/health"

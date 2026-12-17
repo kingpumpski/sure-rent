@@ -7,8 +7,12 @@ import {
   useEffect,
   useMemo,
   useSyncExternalStore,
+  useState,
   type ReactNode,
 } from "react";
+import type { User as SupabaseAuthUser } from "@supabase/supabase-js";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export type Role = "owner" | "tenant" | "officer" | "finance";
 export type VerificationStatus = "pending" | "verified" | "rejected" | "suspended";
@@ -340,6 +344,7 @@ type StoreContextValue = {
   updateData: (updater: (current: SureRentData) => SureRentData) => void;
   addNotice: (userId: string, title: string, message: string, href?: string) => void;
   announceAvailableProperty: (property: Property) => void;
+  refreshCloudData: () => void;
   signIn: (user: User) => void;
   signOut: () => void;
 };
@@ -347,8 +352,13 @@ type StoreContextValue = {
 const StoreContext = createContext<StoreContextValue | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const data = useSyncExternalStore(subscribeToStore, getStoreSnapshot, getServerDataSnapshot);
+  const localData = useSyncExternalStore(subscribeToStore, getStoreSnapshot, getServerDataSnapshot);
   const hydrated = useSyncExternalStore(subscribeToStore, getHydrationSnapshot, getServerHydrationSnapshot);
+  const [cloudUser, setCloudUser] = useState<User | null>(null);
+  const [cloudRefreshVersion, setCloudRefreshVersion] = useState(0);
+  const [cloudProperties, setCloudProperties] = useState<Property[]>([]);
+  const [cloudUnits, setCloudUnits] = useState<AccommodationUnit[]>([]);
+  const cloudAuthConfigured = isSupabaseConfigured();
 
   useEffect(() => {
     if (storeHydrated) return;
@@ -359,6 +369,232 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
     storeHydrated = true;
     notifyStoreListeners();
+  }, []);
+
+  useEffect(() => {
+    const client = createSupabaseBrowserClient();
+    if (!client) return;
+    const supabaseClient = client as NonNullable<typeof client>;
+
+    let active = true;
+
+    async function syncAuthenticatedUser(authUser: SupabaseAuthUser | null) {
+      if (!authUser) {
+        if (active) setCloudUser(null);
+        return;
+      }
+
+      const [profileResult, grantsResult] = await Promise.all([
+        supabaseClient
+          .from("profiles")
+          .select("full_name, phone, account_type")
+          .eq("id", authUser.id)
+          .maybeSingle(),
+        supabaseClient
+          .from("role_grants")
+          .select("role")
+          .eq("user_id", authUser.id)
+          .eq("scope_type", "platform")
+          .is("scope_id", null)
+          .is("revoked_at", null)
+          .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`),
+      ]);
+
+      if (!active) return;
+      const grantedRoles = (grantsResult.data ?? []).map((grant) => grant.role as string);
+      const role: Role = grantedRoles.includes("platform_admin") || grantedRoles.includes("officer")
+        ? "officer"
+        : grantedRoles.includes("finance")
+          ? "finance"
+          : profileResult.data?.account_type === "owner"
+            ? "owner"
+            : "tenant";
+
+      setCloudUser({
+        id: authUser.id,
+        name: profileResult.data?.full_name || authUser.email?.split("@")[0] || "SureRent user",
+        email: authUser.email ?? "",
+        phone: profileResult.data?.phone ?? "",
+        role,
+        createdAt: authUser.created_at,
+      });
+    }
+
+    void supabaseClient.auth.getUser().then(({ data: authData, error }) => {
+      if (!error) void syncAuthenticatedUser(authData.user);
+    });
+
+    const { data: { subscription } } = supabaseClient.auth.onAuthStateChange((_event, session) => {
+      void syncAuthenticatedUser(session?.user ?? null);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!cloudAuthConfigured) return;
+    const client = createSupabaseBrowserClient();
+    if (!client) return;
+    const supabaseClient = client as NonNullable<typeof client>;
+
+    let active = true;
+
+    async function loadCloudProperties() {
+      const { data: publicRows, error: publicError } = await supabaseClient
+        .from("public_property_listings")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (!active) return;
+      if (publicError) {
+        console.error("SureRent public property listings could not be loaded.");
+        return;
+      }
+
+      const propertyMap = new Map<string, Property>();
+      const unitMap = new Map<string, AccommodationUnit>();
+
+      for (const row of publicRows ?? []) {
+        if (!row.property_id || !row.unit_id || propertyMap.has(row.property_id) && unitMap.has(row.unit_id)) continue;
+        if (!propertyMap.has(row.property_id)) {
+          propertyMap.set(row.property_id, {
+            id: row.property_id,
+            ownerId: "",
+            title: row.title ?? "Property listing",
+            type: row.property_type ?? "Property",
+            purpose: row.purpose ?? "rent",
+            location: [row.suburb, row.town, row.region].filter(Boolean).join(", "),
+            region: row.region ?? undefined,
+            town: row.town ?? undefined,
+            suburb: row.suburb ?? undefined,
+            landmarks: row.landmarks ?? undefined,
+            price: Number(row.asking_price ?? 0),
+            bedrooms: Number(row.bedrooms ?? 0),
+            bathrooms: Number(row.bathrooms ?? 0),
+            area: row.floor_area_sqm ? `${row.floor_area_sqm} sqm` : "Property",
+            image: row.image_url ?? propertyImages[0],
+            description: row.description ?? "",
+            verification: "verified",
+            availability: "vacant",
+            createdAt: row.created_at ?? today(),
+          });
+        }
+        unitMap.set(row.unit_id, {
+          id: row.unit_id,
+          propertyId: row.property_id,
+          label: row.unit_label ?? "Available unit",
+          kind: (row.unit_type ?? "home") as AccommodationUnit["kind"],
+          price: Number(row.unit_price ?? row.asking_price ?? 0),
+          status: "vacant",
+        });
+      }
+
+      if (cloudUser && (cloudUser.role === "owner" || cloudUser.role === "officer")) {
+        const [propertyResult, unitResult, privateDetailsResult] = await Promise.all([
+          supabaseClient
+            .from("properties")
+            .select("id, owner_id, title, description, property_type, purpose, region, town, suburb, landmarks, price, bedrooms, bathrooms, floor_area_sqm, image_url, status, created_at, updated_at")
+            .order("created_at", { ascending: false }),
+          supabaseClient
+            .from("property_units")
+            .select("id, property_id, label, unit_type, price, status"),
+          supabaseClient
+            .from("property_private_details")
+            .select("property_id, digital_address, review_note, reviewed_by, reviewed_at"),
+        ]);
+
+        if (!active) return;
+        if (propertyResult.error || unitResult.error || privateDetailsResult.error) {
+          console.error("Owner/reviewer property records could not be loaded.");
+        } else {
+          const ownedUnits = unitResult.data ?? [];
+          const privateDetails = new Map((privateDetailsResult.data ?? []).map((detail) => [detail.property_id, detail]));
+          for (const row of ownedUnits) {
+            unitMap.set(row.id, {
+              id: row.id,
+              propertyId: row.property_id,
+              label: row.label,
+              kind: row.unit_type as AccommodationUnit["kind"],
+              price: Number(row.price),
+              status: row.status,
+            });
+          }
+
+          for (const row of propertyResult.data ?? []) {
+            const relatedUnits = ownedUnits.filter((unit) => unit.property_id === row.id);
+            const availability: Availability = relatedUnits.some((unit) => unit.status === "vacant")
+              ? "vacant"
+              : relatedUnits.some((unit) => unit.status === "reserved")
+                ? "reserved"
+                : "occupied";
+            propertyMap.set(row.id, {
+              id: row.id,
+              ownerId: row.owner_id,
+              title: row.title,
+              type: row.property_type,
+              purpose: row.purpose,
+              location: [row.suburb, row.town, row.region].filter(Boolean).join(", "),
+              region: row.region,
+              town: row.town,
+              suburb: row.suburb ?? undefined,
+              landmarks: row.landmarks ?? undefined,
+              digitalAddress: privateDetails.get(row.id)?.digital_address ?? undefined,
+              reviewNote: privateDetails.get(row.id)?.review_note ?? undefined,
+              reviewedBy: privateDetails.get(row.id)?.reviewed_by ?? undefined,
+              reviewedAt: privateDetails.get(row.id)?.reviewed_at ?? undefined,
+              price: Number(row.price),
+              bedrooms: row.bedrooms,
+              bathrooms: Number(row.bathrooms),
+              area: row.floor_area_sqm ? `${row.floor_area_sqm} sqm` : `${relatedUnits.length} units`,
+              image: row.image_url ?? propertyImages[0],
+              description: row.description,
+              verification: row.status === "approved" ? "verified" : row.status === "rejected" ? "rejected" : row.status === "suspended" ? "suspended" : "pending",
+              availability,
+              createdAt: row.created_at,
+              updatedAt: row.updated_at,
+              verifiedAt: privateDetails.get(row.id)?.reviewed_at ?? undefined,
+            });
+          }
+        }
+      }
+
+      if (active) {
+        setCloudProperties([...propertyMap.values()]);
+        setCloudUnits([...unitMap.values()]);
+      }
+    }
+
+    void loadCloudProperties();
+    return () => { active = false; };
+  }, [cloudAuthConfigured, cloudRefreshVersion, cloudUser]);
+
+  const currentUser = useMemo(
+    () => cloudAuthConfigured
+      ? cloudUser
+      : localData.users.find((user) => user.id === localData.currentUserId) ?? null,
+    [cloudAuthConfigured, cloudUser, localData.currentUserId, localData.users],
+  );
+
+  const data = useMemo(() => cloudAuthConfigured
+    ? {
+        ...localData,
+        users: currentUser ? [currentUser] : [],
+        currentUserId: currentUser?.id ?? null,
+        properties: cloudProperties,
+        units: cloudUnits,
+        notifications: [],
+        agreements: [],
+        complaints: [],
+        viewings: [],
+        favorites: [],
+      }
+    : localData, [cloudAuthConfigured, cloudProperties, cloudUnits, currentUser, localData]);
+
+  const refreshCloudData = useCallback(() => {
+    setCloudRefreshVersion((version) => version + 1);
   }, []);
 
   const updateData = useCallback((updater: (current: SureRentData) => SureRentData) => {
@@ -481,13 +717,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [data.agreements, data.units, hydrated, updateData, addNotice]);
 
-  const currentUser = useMemo(
-    () => data.users.find((user) => user.id === data.currentUserId) ?? null,
-    [data.currentUserId, data.users],
-  );
   const value = useMemo(
-    () => ({ data, hydrated, currentUser, updateData, addNotice, announceAvailableProperty, signIn, signOut }),
-    [data, hydrated, currentUser, updateData, addNotice, announceAvailableProperty, signIn, signOut],
+    () => ({ data, hydrated, currentUser, updateData, addNotice, announceAvailableProperty, refreshCloudData, signIn, signOut }),
+    [data, hydrated, currentUser, updateData, addNotice, announceAvailableProperty, refreshCloudData, signIn, signOut],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

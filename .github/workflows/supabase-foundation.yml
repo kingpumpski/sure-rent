@@ -2,9 +2,11 @@ name: Supabase foundation quality
 
 on:
   pull_request:
-    branches: [master]
+    branches: [master, feat/supabase-connection-foundation]
   push:
-    branches: [feat/supabase-connection-foundation]
+    branches:
+      - feat/supabase-connection-foundation
+      - feat/staging-database-foundation
 
 permissions:
   contents: read
@@ -17,9 +19,10 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Quality builds use a deliberately inert placeholder. They never contact production.
     env:
-      NEXT_PUBLIC_SUPABASE_URL: https://nkpadgeqiqjqzmqbrmex.supabase.co
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -29,21 +32,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-
-      - name: Verify publishable key secret is configured
-        shell: bash
-        run: |
-          test -n "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" || {
-            echo "Missing GitHub Actions secret: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
-            exit 1
-          }
-          case "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" in
-            sb_publishable_*) ;;
-            *)
-              echo "The configured value is not a Supabase publishable key."
-              exit 1
-              ;;
-          esac
 
       - name: Install dependencies
         run: npm ci
@@ -59,3 +47,28 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+
+      - name: Start local Supabase stack
+        run: supabase start
+
+      - name: Rebuild local database from migrations
+        run: supabase db reset
+
+      - name: Run database security tests
+        run: supabase test db
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup

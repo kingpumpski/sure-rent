@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { Building2, CalendarDays, CircleDollarSign, FileSignature, House, LayoutDashboard, MessageSquare, Settings, ShieldCheck, Users } from "lucide-react";
 import { formatMoney, isSearchable, useSureRent } from "@/lib/store";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export default function DashboardPage() {
   const { data, currentUser, updateData, addNotice } = useSureRent();
   const [message, setMessage] = useState("");
+  const cloudWorkflow = isSupabaseConfigured();
 
   if (!currentUser) return <main className="workspace-page"><section className="empty-state"><LayoutDashboard size={29}/><strong>Sign in to open your workspace</strong><span>Owners, tenants and review officers have different tools.</span><Link className="primary-button" href="/auth/sign-in?next=/dashboard">Sign in</Link><Link href="/auth/register">Create an account</Link></section></main>;
 
@@ -54,8 +56,8 @@ export default function DashboardPage() {
     const pendingReviews = data.properties.filter((property) => property.verification === "pending").length;
     const openCases = data.complaints.filter((complaint) => complaint.status !== "Resolved").length;
     return <main className="workspace-page">
-      <div className="workspace-heading"><div><span className="section-kicker">Officer workspace · Local demo</span><h1>Review oversight</h1><p>Unverified properties remain unavailable in public search.</p></div><span className="role-pill"><ShieldCheck size={14}/>{user.name}</span></div>
-      <div className="demo-warning"><strong>Not a government system</strong><span>This prototype does not connect to Rent Control or verify legal ownership. Review actions only change data in this browser.</span></div>
+      <div className="workspace-heading"><div><span className="section-kicker">Officer workspace · {cloudWorkflow ? "Staging" : "Local demo"}</span><h1>Review oversight</h1><p>Unverified properties remain unavailable in public search.</p></div><span className="role-pill"><ShieldCheck size={14}/>{user.name}</span></div>
+      <div className="demo-warning"><strong>Operational review is not legal title verification</strong><span>{cloudWorkflow ? "Property submissions and review decisions are persisted in Supabase with audit events. SureRent does not automatically verify identity, title, physical property or government records and is not connected to Rent Control." : "This prototype does not connect to Rent Control or verify legal ownership. Review actions only change data in this browser."}</span></div>
       <div className="dashboard-grid"><Metric title="Pending property reviews" value={pendingReviews} icon={<ShieldCheck/>} href="/review"/><Metric title="Open reports" value={openCases} icon={<MessageSquare/>} href="/complaints"/><Metric title="Published verified" value={data.properties.filter((property) => property.verification === "verified").length} icon={<Building2/>} href="/properties"/><Metric title="Available units" value={data.units.filter((unit) => unit.status === "vacant").length} icon={<House/>} href="/reports"/></div>
       <div className="dashboard-shortcuts"><Link href="/review"><ShieldCheck/>Review submissions<span>{pendingReviews} awaiting review</span></Link><Link href="/complaints"><MessageSquare/>Manage casework<span>{openCases} open cases</span></Link><Link href="/reports"><CircleDollarSign/>Generate reports<span>Export activity as CSV</span></Link></div>
     </main>;
