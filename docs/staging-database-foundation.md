@@ -23,6 +23,7 @@ The staging database currently has these versioned migrations:
 11. `20261217151824_enforce_review_evidence_before_decision.sql`
 12. `20261217152053_grant_review_status_column.sql`
 13. `20261217152127_restrict_owner_unit_insert_to_vacant.sql`
+14. `20261217152157_require_review_evidence_for_property_status.sql`
 
 The first schema tranche creates profiles, scoped role grants, properties, property units, viewing requests, favorites, notifications, a private audit ledger and a private transactional outbox.
 
