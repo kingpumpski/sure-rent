@@ -54,11 +54,13 @@ export default function AccountPage() {
         setSaving(false);
         return;
       }
-      const { error } = await supabase
+      const { data: updatedProfile, error } = await supabase
         .from("profiles")
         .update({ full_name: name, phone })
-        .eq("id", user.id);
-      if (error) {
+        .eq("id", user.id)
+        .select("id")
+        .maybeSingle();
+      if (error || !updatedProfile) {
         setMessage("Your profile could not be updated. Please try again.");
         setSaving(false);
         return;
