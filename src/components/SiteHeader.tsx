@@ -35,11 +35,6 @@ export function SiteHeader() {
   ];
 
   useEffect(() => {
-    setNavigationMenuPath(null);
-    setAccountMenuPath(null);
-  }, [pathname]);
-
-  useEffect(() => {
     if (!accountOpen && !menuOpen) return;
     function closeOutside(event: PointerEvent) {
       if (!headerInnerRef.current?.contains(event.target as Node)) {
