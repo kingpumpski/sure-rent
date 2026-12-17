@@ -10,6 +10,9 @@ function redirectWithSessionCookies(request: NextRequest, response: NextResponse
   if (next) target.searchParams.set("next", next);
   const redirect = NextResponse.redirect(target);
   response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+  response.headers.forEach((value, key) => {
+    if (key.toLowerCase() !== "set-cookie") redirect.headers.set(key, value);
+  });
   return redirect;
 }
 
@@ -85,6 +88,7 @@ export async function updateSupabaseSession(request: NextRequest) {
   const ownerOnly = pathname === "/inventory"
     || pathname.startsWith("/inventory/")
     || pathname === "/properties/new"
+    || pathname === "/agreements/new"
     || (pathname.startsWith("/properties/") && pathname.endsWith("/edit"));
 
   if (userId && ownerOnly) {
