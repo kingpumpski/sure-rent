@@ -7,8 +7,12 @@ import {
   useEffect,
   useMemo,
   useSyncExternalStore,
+  useState,
   type ReactNode,
 } from "react";
+import type { User as SupabaseAuthUser } from "@supabase/supabase-js";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export type Role = "owner" | "tenant" | "officer" | "finance";
 export type VerificationStatus = "pending" | "verified" | "rejected" | "suspended";
@@ -349,6 +353,8 @@ const StoreContext = createContext<StoreContextValue | null>(null);
 export function StoreProvider({ children }: { children: ReactNode }) {
   const data = useSyncExternalStore(subscribeToStore, getStoreSnapshot, getServerDataSnapshot);
   const hydrated = useSyncExternalStore(subscribeToStore, getHydrationSnapshot, getServerHydrationSnapshot);
+  const [cloudUser, setCloudUser] = useState<User | null>(null);
+  const cloudAuthConfigured = isSupabaseConfigured();
 
   useEffect(() => {
     if (storeHydrated) return;
@@ -359,6 +365,68 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
     storeHydrated = true;
     notifyStoreListeners();
+  }, []);
+
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) return;
+
+    let active = true;
+
+    async function syncAuthenticatedUser(authUser: SupabaseAuthUser | null) {
+      if (!authUser) {
+        if (active) setCloudUser(null);
+        return;
+      }
+
+      const [profileResult, grantsResult] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select("full_name, phone, account_type")
+          .eq("id", authUser.id)
+          .maybeSingle(),
+        supabase
+          .from("role_grants")
+          .select("role")
+          .eq("user_id", authUser.id)
+          .eq("scope_type", "platform")
+          .is("scope_id", null)
+          .is("revoked_at", null)
+          .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`),
+      ]);
+
+      if (!active) return;
+      const grantedRoles = (grantsResult.data ?? []).map((grant) => grant.role as string);
+      const role: Role = grantedRoles.includes("officer")
+        ? "officer"
+        : grantedRoles.includes("finance")
+          ? "finance"
+          : profileResult.data?.account_type === "owner"
+            ? "owner"
+            : "tenant";
+
+      setCloudUser({
+        id: authUser.id,
+        name: profileResult.data?.full_name || authUser.email?.split("@")[0] || "SureRent user",
+        email: authUser.email ?? "",
+        phone: profileResult.data?.phone ?? "",
+        role,
+        createdAt: authUser.created_at,
+      });
+    }
+
+    void supabase.auth.getUser().then(({ data: authData, error }) => {
+      if (!error) void syncAuthenticatedUser(authData.user);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      void syncAuthenticatedUser(session?.user ?? null);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   const updateData = useCallback((updater: (current: SureRentData) => SureRentData) => {
@@ -482,8 +550,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [data.agreements, data.units, hydrated, updateData, addNotice]);
 
   const currentUser = useMemo(
-    () => data.users.find((user) => user.id === data.currentUserId) ?? null,
-    [data.currentUserId, data.users],
+    () => cloudAuthConfigured
+      ? cloudUser
+      : data.users.find((user) => user.id === data.currentUserId) ?? null,
+    [cloudAuthConfigured, cloudUser, data.currentUserId, data.users],
   );
   const value = useMemo(
     () => ({ data, hydrated, currentUser, updateData, addNotice, announceAvailableProperty, signIn, signOut }),
