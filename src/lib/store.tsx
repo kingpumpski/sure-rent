@@ -492,7 +492,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const [propertyResult, unitResult, privateDetailsResult] = await Promise.all([
           supabase
             .from("properties")
-            .select("id, owner_id, title, description, property_type, purpose, region, town, suburb, landmarks, price, bedrooms, bathrooms, floor_area_sqm, image_url, status, created_at, updated_at, reviewed_at")
+            .select("id, owner_id, title, description, property_type, purpose, region, town, suburb, landmarks, price, bedrooms, bathrooms, floor_area_sqm, image_url, status, created_at, updated_at")
             .order("created_at", { ascending: false }),
           supabase
             .from("property_units")
