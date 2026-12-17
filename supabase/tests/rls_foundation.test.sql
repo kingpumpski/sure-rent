@@ -79,7 +79,7 @@ select extensions.ok(
     select 1 from pg_policies
     where schemaname = 'public'
       and tablename = 'properties'
-      and policyname = 'properties_officer_review_update'
+      and policyname = 'properties_update_owner_or_officer'
       and cmd = 'UPDATE'
       and qual like '%has_platform_role%'
       and with_check like '%has_platform_role%'
