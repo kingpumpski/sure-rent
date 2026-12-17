@@ -22,7 +22,8 @@ The first schema tranche creates profiles, scoped role grants, properties, prope
 - RLS is enabled on every application table created in this tranche, including the private audit and outbox tables.
 - Public listing access is through `public.public_property_listings`, a `security_invoker` view. Anonymous access is limited to approved properties and vacant units.
 - Anonymous listing grants exclude owner IDs and exact digital addresses.
-- Default Supabase grants are explicitly narrowed; only curated columns are granted to anonymous users, and future public-schema tables created by the migration owner do not inherit broad `anon`/`authenticated` table grants.
+- Default Supabase grants are explicitly narrowed; only curated columns are granted to anonymous users, and future public-schema tables created by the `postgres` migration owner do not inherit broad `anon`/`authenticated` table grants.
+- The project SQL role cannot alter the platform-managed `supabase_admin` default privileges (Supabase returned `permission denied to change default privileges`). Therefore, create application objects through the reviewed migration pipeline as `postgres`, not the Dashboard/Table Editor, and verify grants after every schema release.
 - Exact digital addresses are stored separately in `public.property_private_details`, with owner-only draft writes and owner/officer/admin reads.
 - Profiles and role grants are readable only by the authenticated subject.
 - Users cannot assign themselves roles. Role grants are provisioned through trusted administrative operations only.
