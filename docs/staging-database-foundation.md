@@ -55,6 +55,9 @@ supabase login
 supabase link --project-ref hkdlsgqwbtrwbwocvdlz
 supabase migration list
 supabase db push --dry-run
+supabase start
+supabase db reset
+supabase test db
 ```
 
 Review the dry-run output before applying any pending migration. Do not run `supabase db reset --linked` unless the target is confirmed to be this disposable staging project; it is destructive.
@@ -63,4 +66,4 @@ Review the dry-run output before applying any pending migration. Do not run `sup
 
 Use the staging project URL and its publishable key in local `.env.local`, GitHub staging secrets, and Vercel Preview only. Never use a service-role or secret key in a browser or `NEXT_PUBLIC_*` variable. Keep production variables separate.
 
-The regular Supabase foundation quality workflow uses an inert CI placeholder and does not connect to any Supabase project. The manual `SureRent staging Supabase smoke check` workflow requires the GitHub Actions secrets `STAGING_SUPABASE_URL` and `STAGING_SUPABASE_PUBLISHABLE_KEY`; it rejects any URL other than the dedicated staging project before calling the Auth health endpoint.
+The regular Supabase foundation quality workflow uses an inert CI placeholder and does not connect to any Supabase project. A separate CI job starts a local Supabase stack, rebuilds the schema from migrations, and runs the pgTAP least-privilege/RLS tests. The manual `SureRent staging Supabase smoke check` workflow requires the GitHub Actions secrets `STAGING_SUPABASE_URL` and `STAGING_SUPABASE_PUBLISHABLE_KEY`; it rejects any URL other than the dedicated staging project before calling the Auth health endpoint.
