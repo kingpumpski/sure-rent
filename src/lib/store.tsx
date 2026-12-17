@@ -374,6 +374,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const client = createSupabaseBrowserClient();
     if (!client) return;
+    const supabaseClient = client as NonNullable<typeof client>;
 
     let active = true;
 
@@ -384,12 +385,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
 
       const [profileResult, grantsResult] = await Promise.all([
-        client
+        supabaseClient
           .from("profiles")
           .select("full_name, phone, account_type")
           .eq("id", authUser.id)
           .maybeSingle(),
-        client
+        supabaseClient
           .from("role_grants")
           .select("role")
           .eq("user_id", authUser.id)
@@ -419,11 +420,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       });
     }
 
-    void client.auth.getUser().then(({ data: authData, error }) => {
+    void supabaseClient.auth.getUser().then(({ data: authData, error }) => {
       if (!error) void syncAuthenticatedUser(authData.user);
     });
 
-    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabaseClient.auth.onAuthStateChange((_event, session) => {
       void syncAuthenticatedUser(session?.user ?? null);
     });
 
@@ -437,11 +438,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!cloudAuthConfigured) return;
     const client = createSupabaseBrowserClient();
     if (!client) return;
+    const supabaseClient = client as NonNullable<typeof client>;
 
     let active = true;
 
     async function loadCloudProperties() {
-      const { data: publicRows, error: publicError } = await client
+      const { data: publicRows, error: publicError } = await supabaseClient
         .from("public_property_listings")
         .select("*")
         .order("created_at", { ascending: false });
@@ -492,14 +494,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       if (cloudUser && (cloudUser.role === "owner" || cloudUser.role === "officer")) {
         const [propertyResult, unitResult, privateDetailsResult] = await Promise.all([
-          client
+          supabaseClient
             .from("properties")
             .select("id, owner_id, title, description, property_type, purpose, region, town, suburb, landmarks, price, bedrooms, bathrooms, floor_area_sqm, image_url, status, created_at, updated_at")
             .order("created_at", { ascending: false }),
-          client
+          supabaseClient
             .from("property_units")
             .select("id, property_id, label, unit_type, price, status"),
-          client
+          supabaseClient
             .from("property_private_details")
             .select("property_id, digital_address, review_note, reviewed_by, reviewed_at"),
         ]);
