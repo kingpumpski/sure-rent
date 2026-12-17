@@ -489,7 +489,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
 
       if (cloudUser && (cloudUser.role === "owner" || cloudUser.role === "officer")) {
-        const [propertyResult, unitResult] = await Promise.all([
+        const [propertyResult, unitResult, privateDetailsResult] = await Promise.all([
           supabase
             .from("properties")
             .select("id, owner_id, title, description, property_type, purpose, region, town, suburb, landmarks, price, bedrooms, bathrooms, floor_area_sqm, image_url, status, created_at, updated_at, reviewed_at")
@@ -497,13 +497,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           supabase
             .from("property_units")
             .select("id, property_id, label, unit_type, price, status"),
+          supabase
+            .from("property_private_details")
+            .select("property_id, digital_address"),
         ]);
 
         if (!active) return;
-        if (propertyResult.error || unitResult.error) {
+        if (propertyResult.error || unitResult.error || privateDetailsResult.error) {
           console.error("Owner/reviewer property records could not be loaded.");
         } else {
           const ownedUnits = unitResult.data ?? [];
+          const privateDetails = new Map((privateDetailsResult.data ?? []).map((detail) => [detail.property_id, detail.digital_address]));
           for (const row of ownedUnits) {
             unitMap.set(row.id, {
               id: row.id,
@@ -533,6 +537,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               town: row.town,
               suburb: row.suburb ?? undefined,
               landmarks: row.landmarks ?? undefined,
+              digitalAddress: privateDetails.get(row.id) ?? undefined,
               price: Number(row.price),
               bedrooms: row.bedrooms,
               bathrooms: Number(row.bathrooms),
