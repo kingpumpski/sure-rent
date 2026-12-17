@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, ShieldCheck } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { Suspense, useState, type FormEvent } from "react";
 import { useSureRent, type Role } from "@/lib/store";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -23,19 +23,26 @@ function safeNextPath(value: string | null) {
 }
 
 export default function SignInPage() {
+  return (
+    <Suspense fallback={<main className="auth-page"><section className="auth-panel"><div className="auth-form-wrap">Loading sign-in…</div></section></main>}>
+      <SignInForm />
+    </Suspense>
+  );
+}
+
+function SignInForm() {
   const { data, signIn } = useSureRent();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const cloudAuthEnabled = isSupabaseConfigured();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("error") === "confirmation") {
-      setError("That confirmation link could not be verified. Please register again or request a fresh email link.");
-    }
-  }, []);
+  const confirmationError = searchParams.get("error") === "confirmation"
+    ? "That confirmation link could not be verified. Please register again or request a fresh email link."
+    : "";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -108,7 +115,7 @@ export default function SignInPage() {
           <form className="auth-form" onSubmit={submit}>
             <label>Email address<input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required/></label>
             <label>Password<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={8} placeholder="At least 8 characters" required/></label>
-            {error && <p className="form-error" role="alert">{error}</p>}
+            {(error || confirmationError) && <p className="form-error" role="alert">{error || confirmationError}</p>}
             <button type="submit" disabled={submitting}>{submitting ? "Signing in…" : "Sign in"} <ArrowRight size={17}/></button>
           </form>
           {!cloudAuthEnabled && <div className="demo-logins"><span>Or open a demo workspace</span><div><button onClick={() => quickSignIn("owner")}>Owner</button><button onClick={() => quickSignIn("tenant")}>Tenant</button><button onClick={() => quickSignIn("officer")}>Review officer</button><button onClick={() => quickSignIn("finance")}>Account officer</button></div></div>}
