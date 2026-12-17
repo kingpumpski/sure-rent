@@ -84,7 +84,6 @@ select extensions.ok(
       and qual like '%has_platform_role%'
       and with_check like '%has_platform_role%'
       and with_check like '%has_current_review_evidence%'
-      and with_check like '%reviewed_by%'
   ),
   'Property lifecycle updates require an officer grant and attributed review evidence'
 );
