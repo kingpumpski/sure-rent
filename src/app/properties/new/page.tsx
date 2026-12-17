@@ -85,8 +85,7 @@ export default function NewPropertyPage() {
           setSubmitting(false);
           return;
         }
-        router.push("/dashboard?propertySubmitted=1");
-        router.refresh();
+        window.location.assign("/dashboard?propertySubmitted=1");
         return;
       } catch {
         setError("Property submission is temporarily unavailable. Please try again.");
