@@ -12,7 +12,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 const regionOptions = [{ value: "", label: "Select a region" }, ...ghanaRegions.map((region) => ({ value: region, label: region }))];
 
 export default function NewPropertyPage() {
-  const { currentUser, data, updateData, addNotice } = useSureRent();
+  const { currentUser, data, updateData, addNotice, refreshCloudData } = useSureRent();
   const router = useRouter();
   const [error, setError] = useState("");
   const [region, setRegion] = useState("");
@@ -78,14 +78,16 @@ export default function NewPropertyPage() {
           p_bedrooms: bedrooms,
           p_bathrooms: bathrooms,
           p_unit_count: rooms,
-          p_image_url: image || null,
+          p_image_url: image,
         });
         if (submissionError || !propertyId) {
           setError("Your property could not be submitted. Check the details and try again.");
           setSubmitting(false);
           return;
         }
-        window.location.assign("/dashboard?propertySubmitted=1");
+        refreshCloudData();
+        router.push("/dashboard?propertySubmitted=1");
+        router.refresh();
         return;
       } catch {
         setError("Property submission is temporarily unavailable. Please try again.");
