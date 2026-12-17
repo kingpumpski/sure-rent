@@ -280,11 +280,13 @@ select extensions.ok(
     select 1 from pg_policies
     where schemaname = 'public'
       and tablename = 'property_private_details'
-      and policyname = 'property_private_details_officer_review_update'
+      and policyname = 'property_private_details_update_owner_or_officer'
       and cmd = 'UPDATE'
       and qual like '%has_platform_role%'
+      and with_check like '%reviewed_by%'
+      and with_check like '%review_note%'
   ),
-  'Only officers can update private review evidence'
+  'Only officers can update private review evidence and must identify themselves with a substantive note'
 );
 
 select extensions.ok(
