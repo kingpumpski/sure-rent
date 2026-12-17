@@ -1,0 +1,61 @@
+name: Supabase foundation quality
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [feat/supabase-connection-foundation]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-foundation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://nkpadgeqiqjqzmqbrmex.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Verify publishable key secret is configured
+        shell: bash
+        run: |
+          test -n "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" || {
+            echo "Missing GitHub Actions secret: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
+            exit 1
+          }
+          case "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" in
+            sb_publishable_*) ;;
+            *)
+              echo "The configured value is not a Supabase publishable key."
+              exit 1
+              ;;
+          esac
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Generate Next.js route types
+        run: npx next typegen
+
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      - name: Production build
+        run: npm run build
