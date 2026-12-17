@@ -61,3 +61,5 @@ Review the dry-run output before applying any pending migration. Do not run `sup
 ## Environment variables
 
 Use the staging project URL and its publishable key in local `.env.local`, GitHub staging secrets, and Vercel Preview only. Never use a service-role or secret key in a browser or `NEXT_PUBLIC_*` variable. Keep production variables separate.
+
+The regular Supabase foundation quality workflow uses an inert CI placeholder and does not connect to any Supabase project. The manual `SureRent staging Supabase smoke check` workflow requires the GitHub Actions secrets `STAGING_SUPABASE_URL` and `STAGING_SUPABASE_PUBLISHABLE_KEY`; it rejects any URL other than the dedicated staging project before calling the Auth health endpoint.
