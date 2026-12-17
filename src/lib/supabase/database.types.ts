@@ -397,6 +397,14 @@ export type Database = {
       }
     }
     Functions: {
+      review_property_submission: {
+        Args: {
+          p_decision: Database["public"]["Enums"]["property_status"]
+          p_property_id: string
+          p_review_note: string
+        }
+        Returns: undefined
+      }
       submit_property_listing: {
         Args: {
           p_bathrooms: number
