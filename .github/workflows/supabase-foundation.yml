@@ -2,7 +2,7 @@ name: Supabase foundation quality
 
 on:
   pull_request:
-    branches: [master]
+    branches: [master, feat/supabase-connection-foundation]
   push:
     branches:
       - feat/supabase-connection-foundation
@@ -58,7 +58,7 @@ jobs:
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: 3.5.0
+          version: 3.4.0
 
       - name: Start local Supabase stack
         run: supabase start
