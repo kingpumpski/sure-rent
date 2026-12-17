@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(26);
+select extensions.plan(34);
 
 select extensions.ok(
   (select count(*) = 10
@@ -159,6 +159,63 @@ select extensions.ok(
       and coalesce(array_to_string(p.proconfig, ','), '') like '%search_path=%'
   ),
   'Profile provisioning trigger has a fixed search path'
+);
+
+select extensions.ok(
+  exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.properties'::regclass
+      and conname = 'properties_image_url_https'
+  ),
+  'Listing image URLs are constrained to HTTPS'
+);
+
+select extensions.ok(
+  exists (
+    select 1 from pg_proc
+    where oid = 'public.submit_property_listing(text,text,text,public.property_purpose,text,text,text,text,text,numeric,smallint,numeric,integer,text)'::regprocedure
+      and prosecdef
+  ),
+  'Property submission is performed by a controlled database command'
+);
+
+select extensions.ok(
+  exists (
+    select 1 from pg_proc
+    where oid = 'public.submit_property_listing(text,text,text,public.property_purpose,text,text,text,text,text,numeric,smallint,numeric,integer,text)'::regprocedure
+      and coalesce(array_to_string(proconfig, ','), '') like '%search_path=%'
+  ),
+  'Property submission command has a fixed search path'
+);
+
+select extensions.ok(
+  not has_function_privilege('anon', 'public.submit_property_listing(text,text,text,public.property_purpose,text,text,text,text,text,numeric,smallint,numeric,integer,text)', 'execute'),
+  'Anonymous users cannot submit properties'
+);
+
+select extensions.ok(
+  has_function_privilege('authenticated', 'public.submit_property_listing(text,text,text,public.property_purpose,text,text,text,text,text,numeric,smallint,numeric,integer,text)', 'execute'),
+  'Authenticated users can invoke the owner-checked submission command'
+);
+
+select extensions.ok(
+  exists (
+    select 1 from pg_proc
+    where oid = 'public.review_property_submission(uuid,public.property_status,text)'::regprocedure
+      and prosecdef
+      and coalesce(array_to_string(proconfig, ','), '') like '%search_path=%'
+  ),
+  'Property review command is privileged with a fixed search path'
+);
+
+select extensions.ok(
+  not has_function_privilege('anon', 'public.review_property_submission(uuid,public.property_status,text)', 'execute'),
+  'Anonymous users cannot review property submissions'
+);
+
+select extensions.ok(
+  has_function_privilege('authenticated', 'public.review_property_submission(uuid,public.property_status,text)', 'execute'),
+  'Authenticated callers can invoke review command subject to active officer grants'
 );
 
 select * from extensions.finish();
